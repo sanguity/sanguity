@@ -1,0 +1,1130 @@
+sql	["INSERT INTO users(id, username, pw_hash, created) VALUES(3, 'w', 'x', 0), (4, 'x', 'x', 0)"]	null
+sql	["INSERT INTO profiles(id, name, created) VALUES(3, 'B', 0), (4, '\u00c9a', 0)"]	null
+sql	["INSERT INTO memberships(user_id, profile_id, role) VALUES(1, 1, 'viewer')"]	null
+sql	["INSERT INTO memberships(user_id, profile_id, role) VALUES(2, 1, 'viewer')"]	null
+sql	["INSERT INTO memberships(user_id, profile_id, role) VALUES(3, 1, 'viewer')"]	null
+sql	["INSERT INTO memberships(user_id, profile_id, role) VALUES(4, 1, 'viewer')"]	null
+sql	["INSERT INTO memberships(user_id, profile_id, role) VALUES(1, 2, 'viewer')"]	null
+sql	["INSERT INTO memberships(user_id, profile_id, role) VALUES(3, 2, 'viewer')"]	null
+sql	["INSERT INTO memberships(user_id, profile_id, role) VALUES(1, 3, 'viewer')"]	null
+sql	["INSERT INTO memberships(user_id, profile_id, role) VALUES(1, 4, 'viewer')"]	null
+raw	["notify_topics", ["user_id", "topic", "created", "renewed"], [[1, "enc:1:Yw3NKTLC4RLZ5sTAY7C06O2KD4kmYctCIn/gHM3G/CzI+bCIfnw9JWOJUEIj5cV64tOqXfm1swTsNB/t2+NT", 1799999000, null], [3, "enc:1:Yw3NKZGoIdVNI74ipnfjbq8Kcf2U22Chgd3p7Z2ca9Rh9MsdW3UA64uUbwrYGot52GvNOF6+YMMwK7ZvH5+M", 1799999001, 1799999001]]]	null
+topic.get	[1]	"sanguity-written-by-the-store-1"
+topic.get	[3]	"sanguity-written-by-the-store-3"
+sent.again	[1800000000, "doses:1:2027-01-16:20:30:1", 1800000000]	false
+want.wants	[1, 2, "refills_named"]	false
+sent.make	[1800000660, "refills:1:0000000000000001:2027-01-17:1", 1, 1, "refills"]	true
+sent.results	[1800000660, 2, 1, [1, 3]]	0
+want.drop_lost	[]	0
+sent.look	[1800000721, true, [true, false, true, true, false, true, false, true, true, false, false, true, false, true, true, true, true, false, true, true, true, false, true, false, false, false, false, true, false, false, false, true, true, false, true, false, true, true, true, false, true, false, true, true, true, false, true, true, false, false, true, true, true, true, false, false, true, false, true, false]]	[0, []]
+want.on	[1800001021, 3, 1, "results", "sanguity-made-up-0000000000000001"]	true
+sent.look	[1800001022, true, [false, true, true, false, false, false, true, false, true, true, true, false, true, true, true, false, false, false, false, true, true, true, false, false, false, true, false, true, true, true, true, true, false, true, true, true, true, true, false, true, true, false, true, false, false, false, false, true, true, true, true, false, true, true, false, true, true, true, false, true]]	[0, []]
+sent.make	[1800001023, "doses:3:2027-01-15:20:30:2", 2, 3, "doses"]	true
+topic.seen	[4]	false
+want.drop_lost	[]	0
+topic.renew	[1800001325, 1, "sanguity-made-up-0000000000000001"]	true
+want.wants	[2, 1, "results"]	false
+topic.get	[1]	"sanguity-made-up-0000000000000001"
+want.on	[1800001328, 1, 1, "refills_named", "sanguity-made-up-0000000000000002"]	"needs"
+sent.look	[1800001329, true, [true, false, false, false, true, true, true, true, true, false, true, true, false, false, false, false, true, true, true, true, true, true, false, true, false, true, true, true, true, false, true, true, false, true, false, true, true, false, false, true, true, false, true, true, false, false, true, true, false, true, true, false, true, false, true, true, false, true, true, true]]	[0, []]
+sql	["INSERT OR REPLACE INTO memberships(user_id, profile_id, role) VALUES(2, 1, 'viewer')"]	null
+want.choices	[2]	[{"doses": false, "id": 1, "name": "a", "refills": false, "refills_named": false, "results": false}]
+sql	["UPDATE users SET disabled=1 WHERE id=4"]	null
+sent.results	[1800004931, 3, 2, [1, 3]]	0
+want.on	[1800004931, 4, 1, "results", "sanguity-made-up-0000000000000002"]	true
+want.profiles	["doses"]	[]
+want.count	[]	2
+topic.seen	[2]	false
+want.on	[1800008832, 3, 1, "refills", "sanguity-made-up-0000000000000003"]	true
+want.on	[1800009433, 4, 3, "doses", "sanguity-made-up-0000000000000003"]	true
+sent.make	[1800010033, "refills:4:0000000000000002:2027-01-17:4", 4, 4, "refills"]	true
+topic.count	[]	3
+topic.all_new	[1800010033, ["sanguity-made-up-0000000000000003", "sanguity-made-up-0000000000000004", "sanguity-made-up-0000000000000005"]]	null
+sent.again	[1800010633, "refills:1:0000000000000001:2027-01-17:1", 1800010573]	true
+sent.make	[1800014233, "refills:1:0000000000000000:2027-01-17:3", 3, 1, "refills"]	true
+want.choices	[2]	[{"doses": false, "id": 1, "name": "a", "refills": false, "refills_named": false, "results": false}]
+rows	["notify_topics"]	[[1, ["sealed", "sanguity-made-up-0000000000000003"], 1800010033, 1800010033], [3, ["sealed", "sanguity-made-up-0000000000000004"], 1800010033, 1800010033], [4, ["sealed", "sanguity-made-up-0000000000000005"], 1800010033, 1800010033]]
+rows	["notify_optins"]	[[3, 1, "results", 1800001021], [4, 1, "results", 1800004931], [3, 1, "refills", 1800008832], [4, 3, "doses", 1800009433]]
+rows	["notify_sent"]	[[1, "refills:1:0000000000000001:2027-01-17:1", 1, 1, "refills", "queued", 0, 1800010633, 1800010633, null], [2, "doses:3:2027-01-15:20:30:2", 2, 3, "doses", "dropped", 0, 1800001629, 1800001023, null], [3, "refills:4:0000000000000002:2027-01-17:4", 4, 4, "refills", "queued", 0, 1800010033, 1800010033, null], [4, "refills:1:0000000000000000:2027-01-17:3", 3, 1, "refills", "queued", 0, 1800014233, 1800014233, null]]
+sent.make	[1800014234, "refills:1:0000000000000000:2027-01-17:3", 3, 1, "refills"]	false
+want.on	[1800014294, 1, 1, "refills", "sanguity-made-up-0000000000000006"]	true
+sent.again	[1800014295, "doses:3:2027-01-15:20:30:2", 1800014295]	true
+want.wants	[2, 2, "results"]	false
+sent.look	[1800014297, true, [true, false, true, false, false, false, false, true, false, true, false, true, true, false, true, false, true, true, true, true, false, true, false, false, true, false, true, true, true, true, true, true, true, true, true, true, true, true, false, true, true, false, true, true, true, true, true, true, false, false, false, true, true, true, true, false, false, true, true, false]]	[1, [["refills", 1, "a"], ["refills", 3, "a"]]]
+want.first	[1, "doses"]	null
+want.wants	[4, 1, "doses"]	false
+sent.look	[1800014898, true, [true, true, true, true, false, true, true, true, false, false, true, false, true, false, false, true, true, false, false, true, false, true, false, true, true, true, true, false, false, true, true, true, true, true, true, true, true, true, true, true, true, true, false, false, true, true, true, false, false, false, true, true, false, true, true, true, true, false, true, true]]	[1, [["refills", 3, "a"]]]
+sent.make	[1800014898, "doses:1:3000024:3", 3, 1, "doses"]	true
+want.drop_lost	[]	2
+sent.results	[1800018498, 1, 3, [1, 3]]	0
+want.on	[1800018499, 1, 4, "refills", "sanguity-made-up-0000000000000006"]	true
+sent.look	[1800018559, true, [true, true, true, false, false, true, true, true, false, true, true, true, false, true, true, false, false, false, true, true, true, true, true, true, false, false, true, true, false, true, false, false, false, false, true, false, false, true, true, true, true, true, true, true, true, false, false, true, true, true, true, false, true, true, true, false, true, true, true, false]]	[0, []]
+want.on	[1800022159, 1, 2, "results", "sanguity-made-up-0000000000000006"]	true
+sent.make	[1800025759, "doses:1:3000042:3", 3, 1, "doses"]	true
+want.on	[1800025759, 2, 1, "doses", "sanguity-made-up-0000000000000006"]	true
+want.first	[1, "doses"]	2
+want.choices	[3]	[{"doses": false, "id": 1, "name": "a", "refills": true, "refills_named": false, "results": true}, {"doses": false, "id": 2, "name": "b", "refills": false, "refills_named": false, "results": false}]
+sent.look	[1805383160, true, [true, true, false, true, false, true, true, true, true, false, true, false, false, false, true, false, true, false, true, false, false, false, true, true, false, false, true, false, true, true, true, true, true, false, false, true, true, true, false, true, true, true, false, false, true, true, true, true, true, true, false, false, false, false, true, false, true, true, true, false]]	[0, []]
+want.first	[3, "refills_named"]	null
+sent.look	[1805383161, true, [true, false, true, true, true, true, false, true, false, false, true, false, false, true, true, true, false, false, true, true, true, false, true, true, true, true, false, false, false, false, true, true, false, true, true, false, true, false, true, true, false, true, true, true, false, false, true, true, false, true, true, false, true, true, true, false, false, false, false, true]]	[0, []]
+want.people	[1, "refills"]	[[1, 1800014294], [3, 1800008832]]
+want.wants	[2, 3, "refills_named"]	false
+want.people	[2, "refills_named"]	[]
+topic.renewed	[4]	true
+want.drop_lost	[]	0
+want.on	[1805383762, 1, 4, "doses", "sanguity-made-up-0000000000000007"]	true
+topic.put	[1805383763, 3, "sanguity-made-up-0000000000000007", null]	null
+want.on	[1805383764, 4, 1, "results", "sanguity-made-up-0000000000000008"]	true
+topic.seen	[1]	true
+rows	["notify_topics"]	[[1, ["sealed", "sanguity-made-up-0000000000000003"], 1800010033, null], [2, ["sealed", "sanguity-made-up-0000000000000006"], 1800025759, null], [3, ["sealed", "sanguity-made-up-0000000000000007"], 1805383763, null], [4, ["sealed", "sanguity-made-up-0000000000000005"], 1800010033, 1800010033]]
+rows	["notify_optins"]	[[3, 1, "results", 1800001021], [3, 1, "refills", 1800008832], [1, 1, "refills", 1800014294], [1, 4, "refills", 1800018499], [1, 2, "results", 1800022159], [2, 1, "doses", 1800025759], [1, 4, "doses", 1805383762], [4, 1, "results", 1805383764]]
+rows	["notify_sent"]	[]
+want.on	[1805383764, 1, 1, "results", "sanguity-made-up-0000000000000008"]	true
+topic.get	[3]	"sanguity-made-up-0000000000000007"
+sent.make	[1805387364, "doses:4:3008978:2", 2, 4, "doses"]	true
+sql	["UPDATE users SET disabled=0 WHERE id=2"]	null
+sent.look	[1805387365, true, [true, false, true, true, false, true, true, false, true, true, true, true, false, false, true, false, false, true, true, true, false, false, true, false, true, true, false, false, false, true, true, false, true, false, false, true, true, true, false, true, true, true, true, true, false, false, false, false, false, true, true, false, true, false, true, false, true, true, false, false]]	[0, []]
+want.profiles	["results"]	[1, 2]
+want.count	[]	4
+sent.make	[1805387426, "doses:3:3008979:4", 4, 3, "doses"]	true
+sent.look	[1805387426, true, [true, true, false, false, true, true, true, false, true, true, false, false, true, false, false, false, true, true, true, true, true, true, true, true, false, false, false, true, true, true, false, false, true, true, true, true, true, false, false, false, true, false, false, true, true, true, true, true, false, true, true, true, true, true, true, true, true, true, true, true]]	[0, []]
+want.on	[1805387426, 4, 1, "refills_named", "sanguity-made-up-0000000000000008"]	"needs"
+topic.put	[1805387427, 2, "sanguity-made-up-0000000000000008", null]	null
+sql	["UPDATE users SET disabled=0 WHERE id=4"]	null
+topic.count	[]	4
+topic.all_new	[1805387428, ["sanguity-made-up-0000000000000009", "sanguity-made-up-0000000000000010", "sanguity-made-up-0000000000000011", "sanguity-made-up-0000000000000012"]]	null
+want.first	[1, "doses"]	2
+sql	["UPDATE users SET disabled=1 WHERE id=2"]	null
+sent.make	[1805387430, "doses:3:3008979:4", 4, 4, "doses"]	false
+sent.make	[1805388030, "doses:1:3008980:3", 3, 1, "doses"]	true
+sent.made	["doses:1:2027-01-15:20:30:3", 1805388031]	false
+sent.made	["doses:3:3008979:4", null]	true
+want.on	[1805388031, 3, 1, "doses", "sanguity-made-up-0000000000000013"]	true
+want.off	[4, 3, "results"]	false
+sql	["INSERT OR REPLACE INTO memberships(user_id, profile_id, role) VALUES(4, 3, 'viewer')"]	null
+sent.make	[1805388931, "doses:1:2027-01-16:20:30:4", 4, 1, "doses"]	true
+topic.renew	[1805389230, 1, "sanguity-made-up-0000000000000013"]	true
+sent.make	[1805389529, "refills:1:0000000000000000:2027-01-16:1", 1, 1, "refills"]	true
+want.people	[3, "doses"]	[]
+topic.renew	[1805390428, 3, "sanguity-made-up-0000000000000014"]	true
+want.wants	[3, 4, "refills_named"]	false
+want.on	[1805391089, 3, 2, "refills", "sanguity-made-up-0000000000000015"]	true
+topic.renew	[1805391689, 1, "sanguity-made-up-0000000000000015"]	true
+sent.look	[1805391689, true, [false, true, false, false, true, true, true, true, true, false, true, true, true, true, true, false, false, true, false, false, true, true, false, true, false, false, false, true, true, true, false, true, true, false, true, true, false, false, true, true, true, true, true, true, true, false, false, true, false, true, true, true, false, false, false, true, true, false, true, true]]	[0, [["refills", 1, "a"]]]
+sent.results	[1805391690, 2, 3, []]	1
+rows	["notify_topics"]	[[1, ["sealed", "sanguity-made-up-0000000000000015"], 1805391689, 1805391689], [2, ["sealed", "sanguity-made-up-0000000000000010"], 1805387428, 1805387428], [3, ["sealed", "sanguity-made-up-0000000000000014"], 1805390428, 1805390428], [4, ["sealed", "sanguity-made-up-0000000000000012"], 1805387428, 1805387428]]
+rows	["notify_optins"]	[[3, 1, "results", 1800001021], [3, 1, "refills", 1800008832], [1, 1, "refills", 1800014294], [1, 4, "refills", 1800018499], [1, 2, "results", 1800022159], [2, 1, "doses", 1800025759], [1, 4, "doses", 1805383762], [4, 1, "results", 1805383764], [1, 1, "results", 1805383764], [3, 1, "doses", 1805388031], [3, 2, "refills", 1805391089]]
+rows	["notify_sent"]	[[8, "doses:4:3008978:2", 2, 4, "doses", "dropped", 0, 1805387665, 1805387364, null], [9, "doses:3:3008979:4", 4, 3, "doses", "dropped", 0, 1805387726, 1805387426, null], [11, "doses:1:3008980:3", 3, 1, "doses", "dropped", 0, 1805391989, 1805388030, null], [12, "doses:1:2027-01-16:20:30:4", 4, 1, "doses", "dropped", 0, 1805391989, 1805388931, null], [13, "refills:1:0000000000000000:2027-01-16:1", 1, 1, "refills", "queued", 1, 1805391749, 1805389529, null], [14, "results:3:1", 1, 2, "results", "queued", 0, 1805391690, 1805391690, null]]
+topic.get	[3]	"sanguity-made-up-0000000000000014"
+sent.look	[1805478091, true, [true, false, true, false, true, true, true, true, true, false, false, false, true, false, true, true, true, false, false, false, false, true, true, true, true, false, true, false, true, true, false, false, true, true, false, false, true, true, false, true, true, false, true, true, false, false, false, false, true, true, false, true, false, true, false, false, true, true, true, true]]	[1, [["results", 1, "b"]]]
+want.on	[1805478390, 1, 4, "refills", "sanguity-made-up-0000000000000016"]	false
+want.choices	[2]	[{"doses": true, "id": 1, "name": "a", "refills": false, "refills_named": false, "results": false}]
+topic.renew	[1805478450, 4, "sanguity-made-up-0000000000000016"]	true
+topic.get	[3]	"sanguity-made-up-0000000000000014"
+want.profiles	["refills_named"]	[]
+want.count	[]	4
+sent.look	[1805478452, true, [false, false, true, false, true, true, true, true, true, true, false, true, false, true, false, true, true, true, true, false, false, true, true, true, true, true, false, true, true, true, false, false, true, true, true, true, true, true, true, true, true, false, true, true, false, true, true, true, false, false, true, true, true, true, true, true, true, false, true, false]]	[0, []]
+topic.renew	[1805482052, 4, "sanguity-made-up-0000000000000017"]	true
+sent.make	[1805482053, "doses:4:2027-01-15:20:30:4", 4, 4, "doses"]	true
+want.drop_lost	[]	1
+want.on	[1805482054, 1, 3, "refills", "sanguity-made-up-0000000000000018"]	true
+want.on	[1805482353, 4, 1, "doses", "sanguity-made-up-0000000000000018"]	true
+sent.make	[1805482354, "doses:2:2027-01-15:20:30:3", 3, 2, "doses"]	true
+sql	["INSERT OR REPLACE INTO memberships(user_id, profile_id, role) VALUES(2, 4, 'viewer')"]	null
+want.on	[1805482355, 3, 3, "refills", "sanguity-made-up-0000000000000018"]	true
+want.profiles	["refills"]	[1, 2, 3, 4]
+want.count	[]	3
+want.on	[1805482655, 1, 4, "doses", "sanguity-made-up-0000000000000018"]	false
+sent.again	[1805482655, "refills:1:0000000000000000:2027-01-16:1", 1805482595]	true
+want.on	[1805482955, 2, 1, "doses", "sanguity-made-up-0000000000000018"]	true
+topic.count	[]	4
+topic.all_new	[1805482956, ["sanguity-made-up-0000000000000018", "sanguity-made-up-0000000000000019", "sanguity-made-up-0000000000000020", "sanguity-made-up-0000000000000021"]]	null
+sent.look	[1805483557, true, [false, false, false, true, true, false, true, true, false, true, false, false, true, false, false, true, true, false, false, false, true, true, true, true, true, true, false, true, false, false, true, true, true, true, true, true, true, false, false, true, false, true, true, false, true, false, true, true, true, true, true, true, true, true, false, true, true, false, false, true]]	[0, [["refills", 1, "a"]]]
+sql	["DELETE FROM memberships WHERE user_id=4 AND profile_id=1"]	null
+sent.look	[1805483858, true, [false, true, true, true, true, true, true, true, true, true, false, false, true, true, false, true, true, true, true, true, true, false, true, false, false, false, true, true, false, true, true, false, true, true, true, true, true, true, true, true, true, true, true, true, true, false, true, true, true, true, false, false, true, false, true, true, false, false, true, true]]	[0, [["refills", 1, "a"]]]
+want.wants	[1, 2, "refills_named"]	false
+want.profiles	["doses"]	[1, 4]
+want.count	[]	4
+sent.make	[1805487459, "doses:1:3009145:1", 1, 1, "doses"]	true
+sent.again	[1805488059, "doses:4:2027-01-15:20:30:4", 1805488059]	true
+want.on	[1805488059, 2, 2, "refills_named", "sanguity-made-up-0000000000000022"]	"needs"
+sql	["UPDATE users SET disabled=0 WHERE id=3"]	null
+rows	["notify_topics"]	[[1, ["sealed", "sanguity-made-up-0000000000000018"], 1805482956, 1805482956], [2, ["sealed", "sanguity-made-up-0000000000000019"], 1805482956, 1805482956], [3, ["sealed", "sanguity-made-up-0000000000000020"], 1805482956, 1805482956], [4, ["sealed", "sanguity-made-up-0000000000000021"], 1805482956, 1805482956]]
+rows	["notify_optins"]	[[3, 1, "results", 1800001021], [3, 1, "refills", 1800008832], [1, 1, "refills", 1800014294], [1, 4, "refills", 1800018499], [1, 2, "results", 1800022159], [1, 4, "doses", 1805383762], [4, 1, "results", 1805383764], [1, 1, "results", 1805383764], [3, 1, "doses", 1805388031], [3, 2, "refills", 1805391089], [1, 3, "refills", 1805482054], [4, 1, "doses", 1805482353], [3, 3, "refills", 1805482355], [2, 1, "doses", 1805482955]]
+rows	["notify_sent"]	[[8, "doses:4:3008978:2", 2, 4, "doses", "dropped", 0, 1805387665, 1805387364, null], [9, "doses:3:3008979:4", 4, 3, "doses", "dropped", 0, 1805387726, 1805387426, null], [11, "doses:1:3008980:3", 3, 1, "doses", "dropped", 0, 1805391989, 1805388030, null], [12, "doses:1:2027-01-16:20:30:4", 4, 1, "doses", "dropped", 0, 1805391989, 1805388931, null], [13, "refills:1:0000000000000000:2027-01-16:1", 1, 1, "refills", "queued", 2, 1805484158, 1805482655, null], [14, "results:3:1", 1, 2, "results", "sent", 1, 1805478391, 1805391690, 1805478091], [15, "doses:4:2027-01-15:20:30:4", 4, 4, "doses", "queued", 0, 1805488059, 1805488059, null], [16, "doses:2:2027-01-15:20:30:3", 3, 2, "doses", "dropped", 0, 1805483857, 1805482354, null], [17, "doses:1:3009145:1", 1, 1, "doses", "queued", 0, 1805487459, 1805487459, null]]
+topic.renewed	[2]	true
+want.choices	[4]	[{"doses": false, "id": 3, "name": "B", "refills": false, "refills_named": false, "results": false}]
+want.people	[2, "doses"]	[]
+sent.make	[1805492020, "refills:1:0000000000000002:2027-01-15:3", 3, 1, "refills"]	true
+want.profiles	["refills_named"]	[]
+want.count	[]	4
+sent.make	[1805492021, "refills:1:0000000000000002:2027-01-15:4", 4, 1, "refills"]	true
+want.people	[1, "doses"]	[[3, 1805388031]]
+sent.results	[1805492022, 3, 3, [2]]	0
+topic.get	[2]	"sanguity-made-up-0000000000000019"
+want.on	[1805492023, 4, 1, "refills", "sanguity-made-up-0000000000000022"]	true
+sql	["UPDATE users SET disabled=0 WHERE id=4"]	null
+want.on	[1805492025, 1, 3, "results", "sanguity-made-up-0000000000000022"]	true
+want.drop_lost	[]	5
+want.on	[1805492025, 1, 1, "doses", "sanguity-made-up-0000000000000022"]	true
+want.on	[1805492025, 1, 2, "refills_named", "sanguity-made-up-0000000000000022"]	"needs"
+want.profiles	["refills_named"]	[]
+want.count	[]	2
+want.on	[1805492326, 1, 1, "refills", "sanguity-made-up-0000000000000022"]	false
+sent.look	[1805492327, true, [true, true, true, true, false, true, true, false, true, false, true, true, true, true, false, true, true, true, true, false, false, false, true, false, true, true, false, true, true, true, false, false, false, true, false, false, true, true, true, false, false, false, true, false, false, true, true, false, true, false, false, true, true, true, true, false, false, true, true, false]]	[2, [["refills", 1, "a"], ["refills", 3, "a"]]]
+topic.renew	[1805492328, 4, "sanguity-made-up-0000000000000022"]	true
+want.people	[1, "doses"]	[[1, 1805492025], [3, 1805388031]]
+want.people	[1, "refills"]	[[1, 1800014294], [3, 1800008832]]
+want.on	[1805493529, 4, 2, "results", "sanguity-made-up-0000000000000023"]	true
+want.people	[3, "doses"]	[]
+sent.look	[1805493530, true, [false, false, true, true, false, true, false, true, true, false, false, false, true, true, true, true, true, true, true, false, true, true, true, true, true, true, false, false, false, false, true, false, false, true, true, false, true, true, true, true, true, true, true, true, true, false, true, false, true, true, true, false, false, true, false, true, true, true, true, true]]	[0, []]
+sql	["UPDATE users SET disabled=0 WHERE id=4"]	null
+topic.renew	[1805494130, 1, "sanguity-made-up-0000000000000023"]	true
+sent.results	[1805494131, 1, 3, [1]]	1
+want.choices	[2]	[{"doses": false, "id": 1, "name": "a", "refills": false, "refills_named": false, "results": false}, {"doses": false, "id": 4, "name": "\u00c9a", "refills": false, "refills_named": false, "results": false}]
+want.people	[4, "doses"]	[[1, 1805383762]]
+want.off	[3, 1, "refills_named"]	false
+rows	["notify_topics"]	[[1, ["sealed", "sanguity-made-up-0000000000000023"], 1805494130, 1805494130], [2, ["sealed", "sanguity-made-up-0000000000000019"], 1805482956, 1805482956], [3, ["sealed", "sanguity-made-up-0000000000000020"], 1805482956, 1805482956], [4, ["sealed", "sanguity-made-up-0000000000000022"], 1805492328, 1805492328]]
+rows	["notify_optins"]	[[3, 1, "results", 1800001021], [3, 1, "refills", 1800008832], [1, 1, "refills", 1800014294], [1, 4, "refills", 1800018499], [1, 2, "results", 1800022159], [1, 4, "doses", 1805383762], [1, 1, "results", 1805383764], [3, 1, "doses", 1805388031], [3, 2, "refills", 1805391089], [1, 3, "refills", 1805482054], [1, 3, "results", 1805492025], [1, 1, "doses", 1805492025], [4, 2, "results", 1805493529]]
+rows	["notify_sent"]	[[8, "doses:4:3008978:2", 2, 4, "doses", "dropped", 0, 1805387665, 1805387364, null], [9, "doses:3:3008979:4", 4, 3, "doses", "dropped", 0, 1805387726, 1805387426, null], [11, "doses:1:3008980:3", 3, 1, "doses", "dropped", 0, 1805391989, 1805388030, null], [12, "doses:1:2027-01-16:20:30:4", 4, 1, "doses", "dropped", 0, 1805391989, 1805388931, null], [13, "refills:1:0000000000000000:2027-01-16:1", 1, 1, "refills", "sent", 3, 1805492627, 1805482655, 1805492327], [14, "results:3:1", 1, 2, "results", "sent", 1, 1805478391, 1805391690, 1805478091], [15, "doses:4:2027-01-15:20:30:4", 4, 4, "doses", "dropped", 0, 1805492627, 1805488059, null], [16, "doses:2:2027-01-15:20:30:3", 3, 2, "doses", "dropped", 0, 1805483857, 1805482354, null], [17, "doses:1:3009145:1", 1, 1, "doses", "dropped", 0, 1805492627, 1805487459, null], [18, "refills:1:0000000000000002:2027-01-15:3", 3, 1, "refills", "sent", 1, 1805492627, 1805492020, 1805492327], [19, "refills:1:0000000000000002:2027-01-15:4", 4, 1, "refills", "dropped", 0, 1805492627, 1805492021, null], [20, "results:3:3", 3, 1, "results", "queued", 0, 1805494131, 1805494131, null]]
+want.drop_lost	[]	1
+sent.made	["doses:2:2027-01-15:20:30:3", 1805482355]	false
+sent.made	["doses:1:3009145:1", null]	true
+want.choices	[3]	[{"doses": true, "id": 1, "name": "a", "refills": true, "refills_named": false, "results": true}, {"doses": false, "id": 2, "name": "b", "refills": true, "refills_named": false, "results": false}]
+sent.again	[1805581736, "doses:1:2027-01-17:20:30:1", 1805581736]	false
+topic.put	[1805581736, 1, "sanguity-made-up-0000000000000024", null]	null
+topic.put	[1805581796, 2, "sanguity-made-up-0000000000000025", null]	null
+want.first	[1, "refills"]	3
+want.on	[1805581797, 4, 1, "refills_named", "sanguity-made-up-0000000000000026"]	"needs"
+topic.renew	[1805582096, 3, "sanguity-made-up-0000000000000026"]	true
+topic.renew	[1805582097, 4, "sanguity-made-up-0000000000000027"]	true
+sql	["DELETE FROM memberships WHERE user_id=3 AND profile_id=3"]	null
+topic.renew	[1805582397, 2, "sanguity-made-up-0000000000000028"]	true
+want.people	[4, "refills_named"]	[]
+want.first	[2, "refills_named"]	null
+topic.put	[1805582698, 3, "sanguity-made-up-0000000000000029", null]	null
+want.drop_lost	[]	0
+want.choices	[2]	[{"doses": false, "id": 1, "name": "a", "refills": false, "refills_named": false, "results": false}, {"doses": false, "id": 4, "name": "\u00c9a", "refills": false, "refills_named": false, "results": false}]
+topic.put	[1805582700, 3, "sanguity-made-up-0000000000000030", null]	null
+sent.made	["doses:2:2027-01-15:20:30:3", 1805482355]	false
+sent.made	["doses:4:3009304:1", null]	false
+topic.renew	[1805582701, 4, "sanguity-made-up-0000000000000031"]	true
+want.people	[1, "refills"]	[[1, 1800014294], [3, 1800008832]]
+want.on	[1805582703, 2, 1, "doses", "sanguity-made-up-0000000000000032"]	true
+sent.look	[1805582703, true, [true, true, true, true, true, true, true, false, true, false, true, true, false, false, false, true, true, true, false, false, true, true, true, true, true, false, false, true, true, false, true, false, true, true, false, true, true, true, true, true, true, true, true, true, false, true, true, true, true, false, false, true, true, true, true, true, false, true, true, false]]	[1, [["results", 3, "a"]]]
+want.on	[1806187503, 4, 4, "refills", "sanguity-made-up-0000000000000032"]	true
+want.on	[1806187504, 2, 3, "doses", "sanguity-made-up-0000000000000032"]	true
+want.on	[1806187504, 3, 1, "doses", "sanguity-made-up-0000000000000032"]	false
+want.people	[1, "refills"]	[[1, 1800014294], [3, 1800008832]]
+topic.renewed	[3]	false
+sql	["INSERT OR REPLACE INTO memberships(user_id, profile_id, role) VALUES(4, 4, 'viewer')"]	null
+want.on	[1806188706, 1, 1, "refills", "sanguity-made-up-0000000000000032"]	false
+rows	["notify_topics"]	[[1, ["sealed", "sanguity-made-up-0000000000000024"], 1805581736, null], [2, ["sealed", "sanguity-made-up-0000000000000028"], 1805582397, 1805582397], [3, ["sealed", "sanguity-made-up-0000000000000030"], 1805582700, null], [4, ["sealed", "sanguity-made-up-0000000000000031"], 1805582701, 1805582701]]
+rows	["notify_optins"]	[[3, 1, "results", 1800001021], [3, 1, "refills", 1800008832], [1, 1, "refills", 1800014294], [1, 4, "refills", 1800018499], [1, 2, "results", 1800022159], [1, 4, "doses", 1805383762], [1, 1, "results", 1805383764], [3, 1, "doses", 1805388031], [3, 2, "refills", 1805391089], [1, 3, "refills", 1805482054], [1, 3, "results", 1805492025], [1, 1, "doses", 1805492025], [2, 1, "doses", 1805582703], [4, 4, "refills", 1806187503], [2, 3, "doses", 1806187504]]
+rows	["notify_sent"]	[[8, "doses:4:3008978:2", 2, 4, "doses", "dropped", 0, 1805387665, 1805387364, null], [9, "doses:3:3008979:4", 4, 3, "doses", "dropped", 0, 1805387726, 1805387426, null], [11, "doses:1:3008980:3", 3, 1, "doses", "dropped", 0, 1805391989, 1805388030, null], [12, "doses:1:2027-01-16:20:30:4", 4, 1, "doses", "dropped", 0, 1805391989, 1805388931, null], [13, "refills:1:0000000000000000:2027-01-16:1", 1, 1, "refills", "sent", 3, 1805492627, 1805482655, 1805492327], [14, "results:3:1", 1, 2, "results", "sent", 1, 1805478391, 1805391690, 1805478091], [15, "doses:4:2027-01-15:20:30:4", 4, 4, "doses", "dropped", 0, 1805492627, 1805488059, null], [16, "doses:2:2027-01-15:20:30:3", 3, 2, "doses", "dropped", 0, 1805483857, 1805482354, null], [17, "doses:1:3009145:1", 1, 1, "doses", "dropped", 0, 1805492627, 1805487459, null], [18, "refills:1:0000000000000002:2027-01-15:3", 3, 1, "refills", "sent", 1, 1805492627, 1805492020, 1805492327], [19, "refills:1:0000000000000002:2027-01-15:4", 4, 1, "refills", "dropped", 0, 1805492627, 1805492021, null], [20, "results:3:3", 3, 1, "results", "sent", 1, 1805583003, 1805494131, 1805582703]]
+want.profiles	["refills_named"]	[]
+want.count	[]	4
+want.on	[1806189307, 1, 4, "refills_named", "sanguity-made-up-0000000000000032"]	true
+want.on	[1806275707, 4, 1, "refills", "sanguity-made-up-0000000000000032"]	true
+want.first	[3, "refills"]	1
+sent.make	[1806275707, "doses:1:3008980:3", 2, 1, "doses"]	false
+topic.renew	[1806276307, 4, "sanguity-made-up-0000000000000032"]	true
+want.on	[1806276307, 1, 1, "results", "sanguity-made-up-0000000000000033"]	false
+want.on	[1806276307, 1, 1, "results", "sanguity-made-up-0000000000000033"]	false
+sql	["DELETE FROM memberships WHERE user_id=2 AND profile_id=3"]	null
+topic.get	[1]	"sanguity-made-up-0000000000000024"
+sent.made	["doses:2:2027-01-15:20:30:3", 1805482355]	false
+sent.made	["doses:3:2027-01-16:08:00:3", null]	false
+sent.again	[1806276910, "doses:1:3009145:1", 1806276910]	true
+want.people	[3, "results"]	[[1, 1805492025]]
+sent.look	[1806276911, false, []]	[0, []]
+want.choices	[2]	[{"doses": true, "id": 1, "name": "a", "refills": false, "refills_named": false, "results": false}, {"doses": false, "id": 4, "name": "\u00c9a", "refills": false, "refills_named": false, "results": false}]
+want.on	[1806277210, 4, 2, "refills_named", "sanguity-made-up-0000000000000033"]	"needs"
+want.first	[1, "doses"]	3
+sent.look	[1806277210, true, [true, false, false, true, false, true, false, false, false, false, true, true, true, false, true, false, true, false, false, false, true, false, true, false, true, false, true, true, true, false, true, false, false, true, false, false, false, true, false, true, true, false, true, false, true, true, false, true, true, true, true, true, true, false, true, false, false, true, false, true]]	[0, []]
+want.off	[4, 4, "refills_named"]	false
+want.on	[1806277271, 4, 2, "refills", "sanguity-made-up-0000000000000033"]	true
+sent.look	[1806277271, true, [true, true, true, true, false, true, true, true, true, false, false, false, true, false, false, false, true, false, false, false, true, true, false, true, true, false, true, true, true, true, false, false, false, false, false, true, true, true, false, false, true, false, true, true, false, true, false, true, true, true, true, true, true, true, true, true, true, false, true, false]]	[0, []]
+sent.results	[1806277272, 1, 3, [4]]	2
+sent.look	[1806277332, true, [false, false, false, false, true, true, false, true, true, true, true, true, false, true, true, true, false, false, true, true, true, false, false, true, true, false, true, false, true, false, true, true, true, true, true, false, true, true, false, true, false, false, true, true, true, true, false, true, false, false, true, true, false, true, true, false, false, true, true, true]]	[0, [["results", 1, "a"], ["results", 3, "a"]]]
+sent.results	[1806277332, 3, 4, [3]]	1
+sql	["UPDATE users SET disabled=0 WHERE id=2"]	null
+topic.renewed	[2]	true
+sql	["DELETE FROM memberships WHERE user_id=4 AND profile_id=1"]	null
+sent.look	[1806277995, true, [false, true, false, false, true, false, true, true, false, true, true, true, true, false, true, false, true, false, true, false, false, true, true, false, true, true, false, false, false, true, false, false, true, false, true, true, false, true, true, true, false, true, true, true, true, true, true, true, true, true, false, false, true, true, false, false, true, true, false, false]]	[1, [["results", 1, "a"], ["results", 3, "a"], ["results", 1, "B"]]]
+topic.count	[]	4
+topic.all_new	[1806278596, ["sanguity-made-up-0000000000000033", "sanguity-made-up-0000000000000034", "sanguity-made-up-0000000000000035", "sanguity-made-up-0000000000000036"]]	null
+want.off	[3, 1, "refills_named"]	false
+rows	["notify_topics"]	[[1, ["sealed", "sanguity-made-up-0000000000000033"], 1806278596, 1806278596], [2, ["sealed", "sanguity-made-up-0000000000000034"], 1806278596, 1806278596], [3, ["sealed", "sanguity-made-up-0000000000000035"], 1806278596, 1806278596], [4, ["sealed", "sanguity-made-up-0000000000000036"], 1806278596, 1806278596]]
+rows	["notify_optins"]	[[3, 1, "results", 1800001021], [3, 1, "refills", 1800008832], [1, 1, "refills", 1800014294], [1, 4, "refills", 1800018499], [1, 2, "results", 1800022159], [1, 4, "doses", 1805383762], [1, 1, "results", 1805383764], [3, 1, "doses", 1805388031], [3, 2, "refills", 1805391089], [1, 3, "refills", 1805482054], [1, 3, "results", 1805492025], [1, 1, "doses", 1805492025], [2, 1, "doses", 1805582703], [4, 4, "refills", 1806187503], [2, 3, "doses", 1806187504], [1, 4, "refills_named", 1806189307], [4, 1, "refills", 1806275707], [4, 2, "refills", 1806277271]]
+rows	["notify_sent"]	[[13, "refills:1:0000000000000000:2027-01-16:1", 1, 1, "refills", "sent", 3, 1805492627, 1805482655, 1805492327], [17, "doses:1:3009145:1", 1, 1, "doses", "dropped", 0, 1806276910, 1806276910, null], [18, "refills:1:0000000000000002:2027-01-15:3", 3, 1, "refills", "sent", 1, 1805492627, 1805492020, 1805492327], [19, "refills:1:0000000000000002:2027-01-15:4", 4, 1, "refills", "dropped", 0, 1805492627, 1805492021, null], [22, "results:3:1", 1, 1, "results", "queued", 2, 1806278295, 1806277272, null], [23, "results:3:3", 3, 1, "results", "sent", 2, 1806278295, 1806277272, 1806277995], [24, "results:4:1", 1, 3, "results", "queued", 1, 1806278055, 1806277332, null]]
+sent.again	[1806278597, "doses:1:3009145:1", 1806228597]	true
+topic.put	[1806278598, 1, "sanguity-made-up-0000000000000037", null]	null
+want.people	[3, "results"]	[[1, 1805492025]]
+want.people	[1, "refills_named"]	[]
+topic.seen	[2]	true
+want.off	[2, 2, "refills"]	false
+sent.results	[1806278900, 3, 5, [1, 3]]	0
+sent.again	[1806278900, "doses:2:2027-01-16:20:30:4", 1806278840]	false
+topic.count	[]	4
+topic.all_new	[1806278900, ["sanguity-made-up-0000000000000038", "sanguity-made-up-0000000000000039", "sanguity-made-up-0000000000000040", "sanguity-made-up-0000000000000041"]]	null
+want.on	[1811635700, 2, 2, "refills", "sanguity-made-up-0000000000000042"]	true
+want.off	[1, 1, "doses"]	true
+want.on	[1811636000, 1, 1, "refills", "sanguity-made-up-0000000000000042"]	false
+sent.make	[1811636000, "refills:1:0000000000000001:2027-01-16:3", 3, 1, "refills"]	true
+sent.results	[1811636000, 2, 6, [1, 3]]	0
+want.on	[1811636299, 3, 1, "results", "sanguity-made-up-0000000000000042"]	false
+sent.made	["doses:4:2027-01-16:08:00:4", 1811639899]	false
+sent.made	["doses:4:3019399:4", null]	false
+sent.look	[1811639900, true, [false, true, true, true, true, true, true, false, true, true, true, false, true, false, true, true, true, true, false, true, true, true, false, true, true, false, true, false, true, false, true, false, true, false, false, false, true, false, true, false, true, false, true, true, true, true, true, true, true, true, true, false, true, true, false, true, true, false, true, false]]	[2, [["results", 1, "a"], ["results", 1, "B"], ["refills", 3, "a"]]]
+want.on	[1811639901, 3, 1, "refills_named", "sanguity-made-up-0000000000000042"]	true
+sent.look	[1811639902, true, [false, true, false, true, true, false, false, false, false, true, true, true, true, true, true, true, true, true, false, true, false, true, true, false, true, false, true, true, true, true, false, true, true, false, false, false, false, true, false, true, false, true, false, false, true, false, false, true, false, true, true, false, false, true, true, true, true, true, true, false]]	[0, []]
+topic.get	[4]	"sanguity-made-up-0000000000000041"
+want.on	[1811640501, 4, 4, "results", "sanguity-made-up-0000000000000042"]	true
+topic.renew	[1811640501, 3, "sanguity-made-up-0000000000000042"]	true
+sql	["UPDATE users SET disabled=0 WHERE id=3"]	null
+topic.put	[1811640801, 1, "sanguity-made-up-0000000000000043", null]	null
+want.on	[1811640861, 4, 3, "results", "sanguity-made-up-0000000000000044"]	true
+want.off	[4, 2, "refills"]	true
+want.on	[1811640862, 1, 1, "refills_named", "sanguity-made-up-0000000000000044"]	true
+want.profiles	["doses"]	[1, 3, 4]
+want.count	[]	4
+sent.make	[1811640863, "refills:2:0000000000000000:2027-01-16:4", 4, 2, "refills"]	true
+want.off	[2, 1, "doses"]	true
+rows	["notify_topics"]	[[1, ["sealed", "sanguity-made-up-0000000000000043"], 1811640801, null], [2, ["sealed", "sanguity-made-up-0000000000000039"], 1806278900, 1806278900], [3, ["sealed", "sanguity-made-up-0000000000000042"], 1811640501, 1811640501], [4, ["sealed", "sanguity-made-up-0000000000000041"], 1806278900, 1806278900]]
+rows	["notify_optins"]	[[3, 1, "results", 1800001021], [3, 1, "refills", 1800008832], [1, 1, "refills", 1800014294], [1, 4, "refills", 1800018499], [1, 2, "results", 1800022159], [1, 4, "doses", 1805383762], [1, 1, "results", 1805383764], [3, 1, "doses", 1805388031], [3, 2, "refills", 1805391089], [1, 3, "refills", 1805482054], [1, 3, "results", 1805492025], [4, 4, "refills", 1806187503], [2, 3, "doses", 1806187504], [1, 4, "refills_named", 1806189307], [4, 1, "refills", 1806275707], [2, 2, "refills", 1811635700], [3, 1, "refills_named", 1811639901], [4, 4, "results", 1811640501], [4, 3, "results", 1811640861], [1, 1, "refills_named", 1811640862]]
+rows	["notify_sent"]	[[22, "results:3:1", 1, 1, "results", "queued", 3, 1811641700, 1806277272, null], [25, "refills:1:0000000000000001:2027-01-16:3", 3, 1, "refills", "sent", 1, 1811640200, 1811636000, 1811639900], [26, "refills:2:0000000000000000:2027-01-16:4", 4, 2, "refills", "queued", 0, 1811640863, 1811640863, null]]
+sent.look	[1811640864, true, [true, false, true, false, true, true, true, false, false, true, true, true, true, false, false, true, true, false, false, false, true, false, true, false, true, true, true, true, true, false, true, true, false, true, false, false, true, false, false, true, true, true, false, true, true, true, false, true, false, true, true, true, false, true, false, true, true, false, false, false]]	[0, []]
+want.profiles	["results"]	[1, 2, 3, 4]
+want.count	[]	4
+topic.seen	[4]	true
+topic.get	[4]	"sanguity-made-up-0000000000000041"
+want.choices	[3]	[{"doses": true, "id": 1, "name": "a", "refills": true, "refills_named": true, "results": true}, {"doses": false, "id": 2, "name": "b", "refills": true, "refills_named": false, "results": false}]
+topic.put	[1811641764, 4, "sanguity-made-up-0000000000000044", null]	null
+sent.look	[1811641765, true, [false, true, false, false, false, true, true, false, false, true, true, true, false, true, false, false, true, false, false, true, true, false, true, false, true, false, false, false, false, true, false, false, false, true, false, false, true, true, false, false, true, false, false, false, false, true, true, false, false, false, true, false, false, false, false, true, false, false, false, true]]	[0, [["results", 1, "a"]]]
+sent.make	[1811641765, "doses:2:2027-01-17:20:30:2", 2, 2, "doses"]	true
+sent.results	[1811641766, 1, 6, [1, 3]]	0
+sent.look	[1811642367, true, [true, true, true, true, true, true, false, false, true, true, false, true, true, false, true, false, true, true, true, true, true, true, true, false, false, true, false, true, false, false, true, true, true, false, true, false, false, true, true, true, true, true, true, true, true, true, false, true, false, true, false, true, true, false, true, true, false, false, true, true]]	[0, []]
+sent.look	[1811642367, true, [true, true, false, false, false, false, true, true, true, true, true, false, false, true, true, true, false, false, true, true, false, true, false, true, true, true, false, true, false, false, true, false, false, true, false, true, true, true, true, false, false, true, true, true, false, true, true, true, true, true, true, true, true, false, true, true, true, true, false, true]]	[0, []]
+want.first	[1, "refills"]	3
+want.choices	[3]	[{"doses": true, "id": 1, "name": "a", "refills": true, "refills_named": true, "results": true}, {"doses": false, "id": 2, "name": "b", "refills": true, "refills_named": false, "results": false}]
+want.choices	[3]	[{"doses": true, "id": 1, "name": "a", "refills": true, "refills_named": true, "results": true}, {"doses": false, "id": 2, "name": "b", "refills": true, "refills_named": false, "results": false}]
+want.choices	[4]	[{"doses": false, "id": 3, "name": "B", "refills": false, "refills_named": false, "results": true}, {"doses": false, "id": 4, "name": "\u00c9a", "refills": true, "refills_named": false, "results": true}]
+want.people	[1, "refills_named"]	[[1, 1811640862], [3, 1811639901]]
+topic.renewed	[2]	true
+want.people	[2, "results"]	[[1, 1800022159]]
+topic.seen	[2]	true
+want.on	[1811643032, 3, 3, "results", "sanguity-made-up-0000000000000045"]	true
+topic.get	[2]	"sanguity-made-up-0000000000000039"
+sent.make	[1811643093, "refills:2:0000000000000001:2027-01-17:4", 4, 2, "refills"]	true
+sent.look	[1811643693, true, [true, false, true, false, true, false, true, true, true, true, false, true, true, true, false, true, true, true, false, true, true, true, true, true, true, true, true, true, true, false, true, true, false, true, false, false, true, true, true, true, true, true, false, false, false, false, false, true, true, false, false, false, true, true, true, true, false, true, false, false]]	[0, []]
+sent.again	[1811643753, "refills:2:0000000000000000:2027-01-16:4", 1811593753]	true
+want.on	[1811643753, 3, 2, "doses", "sanguity-made-up-0000000000000045"]	true
+want.wants	[1, 2, "doses"]	false
+topic.get	[3]	"sanguity-made-up-0000000000000042"
+sent.made	["doses:2:2027-01-17:20:30:2", 1811641764]	true
+sent.made	["refills:2:0000000000000001:2027-01-16:3", null]	false
+want.on	[1811644355, 2, 3, "refills_named", "sanguity-made-up-0000000000000045"]	"needs"
+topic.get	[3]	"sanguity-made-up-0000000000000042"
+rows	["notify_topics"]	[[1, ["sealed", "sanguity-made-up-0000000000000043"], 1811640801, null], [2, ["sealed", "sanguity-made-up-0000000000000039"], 1806278900, null], [3, ["sealed", "sanguity-made-up-0000000000000042"], 1811640501, 1811640501], [4, ["sealed", "sanguity-made-up-0000000000000044"], 1811641764, null]]
+rows	["notify_optins"]	[[3, 1, "results", 1800001021], [3, 1, "refills", 1800008832], [1, 1, "refills", 1800014294], [1, 4, "refills", 1800018499], [1, 2, "results", 1800022159], [1, 4, "doses", 1805383762], [1, 1, "results", 1805383764], [3, 1, "doses", 1805388031], [3, 2, "refills", 1805391089], [1, 3, "refills", 1805482054], [1, 3, "results", 1805492025], [4, 4, "refills", 1806187503], [2, 3, "doses", 1806187504], [1, 4, "refills_named", 1806189307], [4, 1, "refills", 1806275707], [2, 2, "refills", 1811635700], [3, 1, "refills_named", 1811639901], [4, 4, "results", 1811640501], [4, 3, "results", 1811640861], [1, 1, "refills_named", 1811640862], [3, 3, "results", 1811643032], [3, 2, "doses", 1811643753]]
+rows	["notify_sent"]	[[25, "refills:1:0000000000000001:2027-01-16:3", 3, 1, "refills", "sent", 1, 1811640200, 1811636000, 1811639900], [26, "refills:2:0000000000000000:2027-01-16:4", 4, 2, "refills", "queued", 0, 1811643753, 1811643753, null], [27, "doses:2:2027-01-17:20:30:2", 2, 2, "doses", "dropped", 0, 1811642667, 1811641765, null], [28, "refills:2:0000000000000001:2027-01-17:4", 4, 2, "refills", "dropped", 0, 1811643993, 1811643093, null]]
+topic.put	[1811645255, 2, "sanguity-made-up-0000000000000045", null]	null
+sql	["DELETE FROM memberships WHERE user_id=3 AND profile_id=4"]	null
+want.wants	[3, 4, "doses"]	false
+want.on	[1811645857, 1, 1, "refills", "sanguity-made-up-0000000000000046"]	false
+want.on	[1811645858, 1, 1, "doses", "sanguity-made-up-0000000000000046"]	true
+want.people	[2, "results"]	[[1, 1800022159]]
+sql	["UPDATE users SET disabled=0 WHERE id=3"]	null
+sent.make	[1811646757, "doses:1:3019411:4", 4, 1, "doses"]	true
+want.on	[1817003557, 4, 2, "results", "sanguity-made-up-0000000000000046"]	true
+want.wants	[3, 3, "doses"]	false
+sent.results	[1817003558, 1, 6, [2]]	2
+want.choices	[3]	[{"doses": true, "id": 1, "name": "a", "refills": true, "refills_named": true, "results": true}, {"doses": true, "id": 2, "name": "b", "refills": true, "refills_named": false, "results": false}]
+sent.look	[1817004158, true, [true, false, true, false, false, true, false, true, false, true, true, false, true, true, false, true, true, false, false, true, false, false, true, true, true, true, false, true, true, true, false, true, false, false, false, false, false, false, false, false, false, true, true, false, false, true, false, true, true, true, true, false, false, false, true, false, true, true, false, true]]	[1, [["results", 1, "a"], ["results", 3, "a"]]]
+sent.made	["doses:2:2027-01-15:20:30:1", 1817004458]	false
+sent.made	["results:6:1", null]	true
+want.first	[2, "doses"]	3
+sent.again	[1817004519, "refills:4:0000000000000000:2027-01-17:4", 1817004519]	false
+sent.results	[1817004519, 3, 7, [1, 3]]	1
+sent.look	[1817005120, true, [false, false, true, true, false, true, true, true, false, false, true, false, false, false, false, true, false, true, true, true, false, false, true, true, true, false, true, false, true, true, true, false, true, true, false, true, true, false, true, true, false, false, true, false, false, true, false, false, true, true, false, true, true, false, true, false, false, true, true, false]]	[0, [["results", 3, "a"], ["results", 4, "B"]]]
+want.people	[1, "refills"]	[[1, 1800014294], [3, 1800008832]]
+sql	["UPDATE users SET disabled=0 WHERE id=4"]	null
+sent.again	[1817005121, "doses:1:3028341:1", 1816955121]	false
+topic.put	[1817005421, 4, "sanguity-made-up-0000000000000046", null]	null
+want.people	[1, "results"]	[[1, 1805383764], [3, 1800001021]]
+want.choices	[2]	[{"doses": false, "id": 1, "name": "a", "refills": false, "refills_named": false, "results": false}, {"doses": false, "id": 4, "name": "\u00c9a", "refills": false, "refills_named": false, "results": false}]
+topic.get	[3]	"sanguity-made-up-0000000000000042"
+want.off	[2, 1, "refills_named"]	false
+want.on	[1817006323, 1, 3, "doses", "sanguity-made-up-0000000000000047"]	true
+topic.count	[]	4
+topic.all_new	[1817006323, ["sanguity-made-up-0000000000000047", "sanguity-made-up-0000000000000048", "sanguity-made-up-0000000000000049", "sanguity-made-up-0000000000000050"]]	null
+want.people	[1, "refills"]	[[1, 1800014294], [3, 1800008832]]
+sent.look	[1817009924, true, [true, true, false, false, true, false, true, true, true, true, true, true, false, false, false, false, false, false, true, false, false, true, false, true, false, false, true, false, true, true, false, true, false, false, true, true, true, true, true, true, true, true, true, true, true, false, false, true, false, false, true, true, false, true, true, true, true, false, true, false]]	[2, [["results", 3, "a"], ["results", 4, "B"]]]
+rows	["notify_topics"]	[[1, ["sealed", "sanguity-made-up-0000000000000047"], 1817006323, 1817006323], [2, ["sealed", "sanguity-made-up-0000000000000048"], 1817006323, 1817006323], [3, ["sealed", "sanguity-made-up-0000000000000049"], 1817006323, 1817006323], [4, ["sealed", "sanguity-made-up-0000000000000050"], 1817006323, 1817006323]]
+rows	["notify_optins"]	[[3, 1, "results", 1800001021], [3, 1, "refills", 1800008832], [1, 1, "refills", 1800014294], [1, 4, "refills", 1800018499], [1, 2, "results", 1800022159], [1, 4, "doses", 1805383762], [1, 1, "results", 1805383764], [3, 1, "doses", 1805388031], [3, 2, "refills", 1805391089], [1, 3, "refills", 1805482054], [1, 3, "results", 1805492025], [4, 4, "refills", 1806187503], [2, 3, "doses", 1806187504], [1, 4, "refills_named", 1806189307], [4, 1, "refills", 1806275707], [2, 2, "refills", 1811635700], [3, 1, "refills_named", 1811639901], [4, 4, "results", 1811640501], [4, 3, "results", 1811640861], [1, 1, "refills_named", 1811640862], [3, 3, "results", 1811643032], [3, 2, "doses", 1811643753], [1, 1, "doses", 1811645858], [4, 2, "results", 1817003557], [1, 3, "doses", 1817006323]]
+rows	["notify_sent"]	[[30, "results:6:1", 1, 1, "results", "sent", 1, 1817004458, 1817003558, 1817004158], [31, "results:6:3", 3, 1, "results", "sent", 3, 1817010224, 1817003558, 1817009924], [32, "results:7:4", 4, 3, "results", "sent", 2, 1817010224, 1817004519, 1817009924]]
+sent.look	[1817009924, true, [false, true, true, true, true, true, true, false, false, true, false, true, true, false, false, false, false, false, false, true, true, true, false, false, false, false, true, false, true, false, true, true, true, true, true, true, false, true, false, true, true, true, false, true, true, true, false, true, true, true, true, false, false, false, true, true, true, true, false, true]]	[0, []]
+sql	["UPDATE users SET disabled=0"]	null
+sent.make	[1817009924, "many:0", 1, 1, "results"]	true
+sent.make	[1817009924, "many:1", 1, 1, "results"]	true
+sent.make	[1817009924, "many:2", 1, 1, "results"]	true
+sent.make	[1817009924, "many:3", 1, 1, "results"]	true
+sent.make	[1817009924, "many:4", 1, 1, "results"]	true
+sent.make	[1817009924, "many:5", 1, 1, "results"]	true
+sent.make	[1817009924, "many:6", 1, 1, "results"]	true
+sent.make	[1817009924, "many:7", 1, 1, "results"]	true
+sent.make	[1817009924, "many:8", 1, 1, "results"]	true
+sent.make	[1817009924, "many:9", 1, 1, "results"]	true
+sent.make	[1817009924, "many:10", 1, 1, "results"]	true
+sent.make	[1817009924, "many:11", 1, 1, "results"]	true
+sent.make	[1817009924, "many:12", 1, 1, "results"]	true
+sent.make	[1817009924, "many:13", 1, 1, "results"]	true
+sent.make	[1817009924, "many:14", 1, 1, "results"]	true
+sent.make	[1817009924, "many:15", 1, 1, "results"]	true
+sent.make	[1817009924, "many:16", 1, 1, "results"]	true
+sent.make	[1817009924, "many:17", 1, 1, "results"]	true
+sent.make	[1817009924, "many:18", 1, 1, "results"]	true
+sent.make	[1817009924, "many:19", 1, 1, "results"]	true
+sent.make	[1817009924, "many:20", 1, 1, "results"]	true
+sent.make	[1817009924, "many:21", 1, 1, "results"]	true
+sent.make	[1817009924, "many:22", 1, 1, "results"]	true
+sent.make	[1817009924, "many:23", 1, 1, "results"]	true
+sent.make	[1817009924, "many:24", 1, 1, "results"]	true
+sent.make	[1817009924, "many:25", 1, 1, "results"]	true
+sent.make	[1817009924, "many:26", 1, 1, "results"]	true
+sent.make	[1817009924, "many:27", 1, 1, "results"]	true
+sent.make	[1817009924, "many:28", 1, 1, "results"]	true
+sent.make	[1817009924, "many:29", 1, 1, "results"]	true
+sent.make	[1817009924, "many:30", 1, 1, "results"]	true
+sent.make	[1817009924, "many:31", 1, 1, "results"]	true
+sent.make	[1817009924, "many:32", 1, 1, "results"]	true
+sent.make	[1817009924, "many:33", 1, 1, "results"]	true
+sent.make	[1817009924, "many:34", 1, 1, "results"]	true
+sent.make	[1817009924, "many:35", 1, 1, "results"]	true
+sent.make	[1817009924, "many:36", 1, 1, "results"]	true
+sent.make	[1817009924, "many:37", 1, 1, "results"]	true
+sent.make	[1817009924, "many:38", 1, 1, "results"]	true
+sent.make	[1817009924, "many:39", 1, 1, "results"]	true
+sent.make	[1817009924, "many:40", 1, 1, "results"]	true
+sent.make	[1817009924, "many:41", 1, 1, "results"]	true
+sent.make	[1817009924, "many:42", 1, 1, "results"]	true
+sent.make	[1817009924, "many:43", 1, 1, "results"]	true
+sent.make	[1817009924, "many:44", 1, 1, "results"]	true
+sent.make	[1817009924, "many:45", 1, 1, "results"]	true
+sent.make	[1817009924, "many:46", 1, 1, "results"]	true
+sent.make	[1817009924, "many:47", 1, 1, "results"]	true
+sent.make	[1817009924, "many:48", 1, 1, "results"]	true
+sent.make	[1817009924, "many:49", 1, 1, "results"]	true
+sent.make	[1817009924, "many:50", 1, 1, "results"]	true
+sent.make	[1817009924, "many:51", 1, 1, "results"]	true
+sent.make	[1817009924, "many:52", 1, 1, "results"]	true
+sent.look	[1817009924, true, [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true]]	[50, [["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"]]]
+sent.look	[1817009924, true, [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true]]	[3, [["results", 1, "a"], ["results", 1, "a"], ["results", 1, "a"]]]
+want.on	[1817009924, 4, 4, "results", "sanguity-made-up-0000000000000051"]	false
+sql	["DELETE FROM memberships WHERE user_id=3 AND profile_id=1"]	null
+sent.look	[1817009926, true, [true, true, true, false, false, false, false, true, true, true, true, true, false, false, false, true, true, true, false, false, false, true, true, false, true, true, true, true, true, true, true, true, true, true, false, false, false, false, true, false, true, true, true, true, false, true, true, true, false, false, true, true, false, true, true, true, true, false, true, true]]	[0, []]
+want.people	[2, "doses"]	[[3, 1811643753]]
+sent.make	[1817009986, "results:6:1", 4, 3, "results"]	false
+sent.make	[1817009986, "refills:1:0000000000000001:2027-01-17:1", 1, 1, "refills"]	true
+sent.make	[1817009987, "doses:3:3028349:1", 1, 3, "doses"]	true
+want.choices	[1]	[{"doses": true, "id": 1, "name": "a", "refills": true, "refills_named": true, "results": true}, {"doses": false, "id": 2, "name": "b", "refills": false, "refills_named": false, "results": true}, {"doses": true, "id": 3, "name": "B", "refills": true, "refills_named": false, "results": true}, {"doses": true, "id": 4, "name": "\u00c9a", "refills": true, "refills_named": true, "results": false}]
+sent.look	[1817013886, true, [true, true, false, true, false, true, false, true, false, true, false, true, true, true, true, true, true, true, false, true, false, true, true, true, true, true, false, true, true, false, false, true, true, true, true, true, false, true, true, true, true, true, true, true, true, false, true, true, true, true, true, true, false, true, true, false, false, false, true, false]]	[1, [["refills_named", 1, "a"]]]
+want.drop_lost	[]	9
+want.on	[1817014546, 4, 1, "refills", "sanguity-made-up-0000000000000051"]	true
+sent.make	[1817018146, "doses:3:3028349:1", 1, 1, "doses"]	false
+sql	["UPDATE users SET disabled=1 WHERE id=3"]	null
+want.on	[1817018148, 1, 1, "doses", "sanguity-made-up-0000000000000051"]	false
+sent.look	[1817021748, true, [true, true, false, false, false, false, false, true, false, true, false, true, false, true, false, false, true, true, false, true, false, true, true, true, false, true, false, false, true, true, true, false, true, false, false, true, true, true, false, true, true, true, true, true, true, true, true, false, false, true, true, false, false, true, true, false, true, true, false, true]]	[0, []]
+want.choices	[3]	[{"doses": true, "id": 2, "name": "b", "refills": true, "refills_named": false, "results": false}]
+want.wants	[2, 3, "refills"]	false
+want.on	[1817023549, 3, 3, "refills", "sanguity-made-up-0000000000000051"]	true
+topic.renew	[1817023550, 2, "sanguity-made-up-0000000000000051"]	true
+sent.made	["doses:1:2027-01-16:08:00:4", 1817023549]	false
+sent.made	["refills:1:0000000000000002:2027-01-16:4", null]	false
+want.on	[1817023551, 3, 3, "doses", "sanguity-made-up-0000000000000052"]	true
+want.on	[1817109951, 4, 1, "refills", "sanguity-made-up-0000000000000052"]	false
+want.wants	[3, 2, "refills_named"]	false
+want.on	[1817109951, 4, 3, "doses", "sanguity-made-up-0000000000000052"]	true
+sent.look	[1817109952, true, [true, true, true, false, false, true, false, false, true, true, true, true, false, true, false, true, true, false, false, false, false, true, true, true, true, false, true, true, false, false, true, true, true, true, true, false, true, true, true, true, false, false, false, false, true, false, true, false, true, true, false, true, true, false, true, false, false, false, true, true]]	[0, []]
+want.choices	[1]	[{"doses": true, "id": 1, "name": "a", "refills": true, "refills_named": true, "results": true}, {"doses": false, "id": 2, "name": "b", "refills": false, "refills_named": false, "results": true}, {"doses": true, "id": 3, "name": "B", "refills": true, "refills_named": false, "results": true}, {"doses": true, "id": 4, "name": "\u00c9a", "refills": true, "refills_named": true, "results": false}]
+want.first	[4, "refills_named"]	1
+want.on	[1817113553, 2, 1, "doses", "sanguity-made-up-0000000000000052"]	true
+want.people	[1, "refills_named"]	[[1, 1811640862]]
+rows	["notify_topics"]	[[1, ["sealed", "sanguity-made-up-0000000000000047"], 1817006323, 1817006323], [2, ["sealed", "sanguity-made-up-0000000000000051"], 1817023550, 1817023550], [3, ["sealed", "sanguity-made-up-0000000000000049"], 1817006323, 1817006323], [4, ["sealed", "sanguity-made-up-0000000000000050"], 1817006323, 1817006323]]
+rows	["notify_optins"]	[[1, 1, "refills", 1800014294], [1, 4, "refills", 1800018499], [1, 2, "results", 1800022159], [1, 4, "doses", 1805383762], [1, 1, "results", 1805383764], [3, 2, "refills", 1805391089], [1, 3, "refills", 1805482054], [1, 3, "results", 1805492025], [4, 4, "refills", 1806187503], [1, 4, "refills_named", 1806189307], [4, 4, "results", 1811640501], [4, 3, "results", 1811640861], [1, 1, "refills_named", 1811640862], [3, 2, "doses", 1811643753], [1, 1, "doses", 1811645858], [1, 3, "doses", 1817006323], [4, 1, "refills", 1817014546], [3, 3, "refills", 1817023549], [3, 3, "doses", 1817023551], [4, 3, "doses", 1817109951], [2, 1, "doses", 1817113553]]
+rows	["notify_sent"]	[[30, "results:6:1", 1, 1, "results", "sent", 1, 1817004458, 1817003558, 1817004158], [31, "results:6:3", 3, 1, "results", "sent", 3, 1817010224, 1817003558, 1817009924], [32, "results:7:4", 4, 3, "results", "sent", 2, 1817010224, 1817004519, 1817009924], [33, "many:0", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [34, "many:1", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [35, "many:2", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [36, "many:3", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [37, "many:4", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [38, "many:5", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [39, "many:6", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [40, "many:7", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [41, "many:8", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [42, "many:9", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [43, "many:10", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [44, "many:11", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [45, "many:12", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [46, "many:13", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [47, "many:14", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [48, "many:15", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [49, "many:16", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [50, "many:17", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [51, "many:18", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [52, "many:19", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [53, "many:20", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [54, "many:21", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [55, "many:22", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [56, "many:23", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [57, "many:24", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [58, "many:25", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [59, "many:26", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [60, "many:27", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [61, "many:28", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [62, "many:29", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [63, "many:30", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [64, "many:31", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [65, "many:32", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [66, "many:33", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [67, "many:34", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [68, "many:35", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [69, "many:36", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [70, "many:37", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [71, "many:38", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [72, "many:39", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [73, "many:40", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [74, "many:41", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [75, "many:42", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [76, "many:43", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [77, "many:44", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [78, "many:45", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [79, "many:46", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [80, "many:47", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [81, "many:48", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [82, "many:49", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [83, "many:50", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [84, "many:51", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [85, "many:52", 1, 1, "results", "sent", 1, 1817010224, 1817009924, 1817009924], [87, "refills:1:0000000000000001:2027-01-17:1", 1, 1, "refills", "sent", 1, 1817014186, 1817009986, 1817013886], [88, "doses:3:3028349:1", 1, 3, "doses", "dropped", 0, 1817014186, 1817009987, null]]
+sent.make	[1817718353, "doses:3:3029530:3", 3, 3, "doses"]	true
+sent.results	[1817718353, 4, 8, [1, 3]]	1
+sql	["UPDATE users SET disabled=1 WHERE id=3"]	null
+sent.again	[1817718653, "doses:3:3028349:1", 1817668653]	true
+sent.look	[1817718953, true, [false, false, true, false, true, true, false, true, false, true, false, true, false, true, false, false, false, true, true, true, true, true, true, false, true, false, false, false, true, true, true, true, false, true, true, false, false, false, true, false, true, true, true, false, false, false, false, true, false, true, true, false, false, true, true, true, true, true, true, true]]	[0, [["doses", 1, "B"], ["results", 4, "\u00c9a"]]]
+sent.look	[1817718953, true, [false, true, true, false, true, false, true, true, false, true, true, false, true, true, false, false, true, true, true, true, true, true, true, true, true, true, false, true, false, true, true, true, true, false, false, false, true, true, true, false, true, false, false, false, true, true, false, true, true, false, false, true, true, true, false, true, true, true, true, true]]	[0, []]
+sent.made	["doses:1:2027-01-17:20:30:2", 1817718955]	false
+sent.made	["doses:1:2027-01-17:20:30:2", null]	false
+want.people	[4, "refills_named"]	[[1, 1806189307]]
+sent.look	[1817722555, true, [false, true, true, true, false, false, true, false, true, false, true, true, true, false, true, true, true, false, true, true, false, false, true, true, true, false, true, true, false, false, true, true, true, true, false, true, true, false, true, false, false, false, false, true, false, true, false, false, true, true, false, true, true, false, false, false, true, true, true, true]]	[0, [["results", 4, "\u00c9a"]]]
+want.off	[2, 2, "refills_named"]	false
+want.choices	[4]	[{"doses": true, "id": 3, "name": "B", "refills": false, "refills_named": false, "results": true}, {"doses": false, "id": 4, "name": "\u00c9a", "refills": true, "refills_named": false, "results": true}]
+sql	["INSERT OR REPLACE INTO memberships(user_id, profile_id, role) VALUES(2, 2, 'viewer')"]	null
+topic.renewed	[4]	true
+want.off	[2, 1, "doses"]	true
+topic.renewed	[4]	true
+want.choices	[1]	[{"doses": true, "id": 1, "name": "a", "refills": true, "refills_named": true, "results": true}, {"doses": false, "id": 2, "name": "b", "refills": false, "refills_named": false, "results": true}, {"doses": true, "id": 3, "name": "B", "refills": true, "refills_named": false, "results": true}, {"doses": true, "id": 4, "name": "\u00c9a", "refills": true, "refills_named": true, "results": false}]
+topic.renewed	[2]	true
+want.people	[2, "doses"]	[]
+topic.renew	[1817728020, 1, "sanguity-made-up-0000000000000052"]	true
+want.off	[4, 1, "refills"]	true
+want.choices	[1]	[{"doses": true, "id": 1, "name": "a", "refills": true, "refills_named": true, "results": true}, {"doses": false, "id": 2, "name": "b", "refills": false, "refills_named": false, "results": true}, {"doses": true, "id": 3, "name": "B", "refills": true, "refills_named": false, "results": true}, {"doses": true, "id": 4, "name": "\u00c9a", "refills": true, "refills_named": true, "results": false}]
+topic.get	[2]	"sanguity-made-up-0000000000000051"
+sent.make	[1817728623, "doses:3:2027-01-15:20:30:4", 4, 3, "doses"]	true
+sent.results	[1817728623, 2, 8, [1, 3]]	0
+topic.renewed	[3]	true
+sent.make	[1817728624, "refills:2:0000000000000002:2027-01-16:4", 4, 2, "refills"]	true
+sent.made	["doses:3:2027-01-15:20:30:4", 1817728622]	true
+sent.made	["refills:3:0000000000000000:2027-01-16:4", null]	false
+sent.again	[1817732225, "doses:3:3029530:3", 1817732225]	true
+want.on	[1817732225, 1, 3, "doses", "sanguity-made-up-0000000000000053"]	false
+want.drop_lost	[]	4
+rows	["notify_topics"]	[[1, ["sealed", "sanguity-made-up-0000000000000052"], 1817728020, 1817728020], [2, ["sealed", "sanguity-made-up-0000000000000051"], 1817023550, 1817023550], [3, ["sealed", "sanguity-made-up-0000000000000049"], 1817006323, 1817006323], [4, ["sealed", "sanguity-made-up-0000000000000050"], 1817006323, 1817006323]]
+rows	["notify_optins"]	[[1, 1, "refills", 1800014294], [1, 4, "refills", 1800018499], [1, 2, "results", 1800022159], [1, 4, "doses", 1805383762], [1, 1, "results", 1805383764], [1, 3, "refills", 1805482054], [1, 3, "results", 1805492025], [4, 4, "refills", 1806187503], [1, 4, "refills_named", 1806189307], [4, 4, "results", 1811640501], [4, 3, "results", 1811640861], [1, 1, "refills_named", 1811640862], [1, 1, "doses", 1811645858], [1, 3, "doses", 1817006323], [4, 3, "doses", 1817109951]]
+rows	["notify_sent"]	[[87, "refills:1:0000000000000001:2027-01-17:1", 1, 1, "refills", "sent", 1, 1817014186, 1817009986, 1817013886], [88, "doses:3:3028349:1", 1, 3, "doses", "dropped", 1, 1817722855, 1817718653, null], [90, "doses:3:3029530:3", 3, 3, "doses", "queued", 0, 1817732225, 1817732225, null], [91, "results:8:4", 4, 4, "results", "queued", 2, 1817722855, 1817718353, null], [92, "doses:3:2027-01-15:20:30:4", 4, 3, "doses", "queued", 0, 1817728623, 1817728623, null], [93, "refills:2:0000000000000002:2027-01-16:4", 4, 2, "refills", "queued", 0, 1817728624, 1817728624, null]]
+topic.get	[1]	"sanguity-made-up-0000000000000052"
+sent.results	[1817732226, 4, 9, []]	1
+want.choices	[3]	[{"doses": false, "id": 2, "name": "b", "refills": false, "refills_named": false, "results": false}]
+sent.results	[1817732227, 1, 9, []]	1
+sent.make	[1817732228, "doses:3:3028349:1", 4, 1, "doses"]	false
+want.on	[1817732228, 2, 3, "results", "sanguity-made-up-0000000000000053"]	true
+want.first	[1, "results"]	1
+sent.make	[1817732288, "refills:4:0000000000000000:2027-01-17:1", 1, 4, "refills"]	true
+want.people	[1, "doses"]	[[1, 1811645858]]
+want.off	[1, 1, "refills_named"]	true
+want.choices	[3]	[{"doses": false, "id": 2, "name": "b", "refills": false, "refills_named": false, "results": false}]
+sent.results	[1817732290, 1, 9, [1, 3]]	0
+want.choices	[3]	[{"doses": false, "id": 2, "name": "b", "refills": false, "refills_named": false, "results": false}]
+want.choices	[2]	[{"doses": false, "id": 1, "name": "a", "refills": false, "refills_named": false, "results": false}, {"doses": false, "id": 2, "name": "b", "refills": false, "refills_named": false, "results": false}, {"doses": false, "id": 4, "name": "\u00c9a", "refills": false, "refills_named": false, "results": false}]
+topic.renewed	[4]	true
+want.people	[4, "results"]	[[4, 1811640501]]
+want.drop_lost	[]	1
+topic.renewed	[1]	true
+want.on	[1823089093, 2, 4, "doses", "sanguity-made-up-0000000000000053"]	true
+topic.put	[1823089094, 1, "sanguity-made-up-0000000000000053", null]	null
+topic.renew	[1823089694, 3, "sanguity-made-up-0000000000000054"]	true
+topic.renew	[1823089694, 3, "sanguity-made-up-0000000000000055"]	true
+want.on	[1823089694, 1, 3, "refills", "sanguity-made-up-0000000000000056"]	false
+sql	["UPDATE users SET disabled=0 WHERE id=1"]	null
+sql	["UPDATE users SET disabled=0 WHERE id=1"]	null
+sent.make	[1823090294, "doses:2:2027-01-15:08:00:4", 4, 2, "doses"]	true
+sent.make	[1823090294, "doses:3:2027-01-16:08:00:3", 3, 3, "doses"]	true
+topic.seen	[3]	true
+topic.put	[1823093894, 4, "sanguity-made-up-0000000000000056", null]	null
+want.first	[1, "refills_named"]	null
+rows	["notify_topics"]	[[1, ["sealed", "sanguity-made-up-0000000000000053"], 1823089094, null], [2, ["sealed", "sanguity-made-up-0000000000000051"], 1817023550, 1817023550], [3, ["sealed", "sanguity-made-up-0000000000000055"], 1823089694, null], [4, ["sealed", "sanguity-made-up-0000000000000056"], 1823093894, null]]
+rows	["notify_optins"]	[[1, 1, "refills", 1800014294], [1, 4, "refills", 1800018499], [1, 2, "results", 1800022159], [1, 4, "doses", 1805383762], [1, 1, "results", 1805383764], [1, 3, "refills", 1805482054], [1, 3, "results", 1805492025], [4, 4, "refills", 1806187503], [1, 4, "refills_named", 1806189307], [4, 4, "results", 1811640501], [4, 3, "results", 1811640861], [1, 1, "doses", 1811645858], [1, 3, "doses", 1817006323], [4, 3, "doses", 1817109951], [2, 4, "doses", 1823089093]]
+rows	["notify_sent"]	[[87, "refills:1:0000000000000001:2027-01-17:1", 1, 1, "refills", "sent", 1, 1817014186, 1817009986, 1817013886], [88, "doses:3:3028349:1", 1, 3, "doses", "dropped", 1, 1817722855, 1817718653, null], [90, "doses:3:3029530:3", 3, 3, "doses", "queued", 0, 1817732225, 1817732225, null], [91, "results:8:4", 4, 4, "results", "queued", 2, 1817722855, 1817718353, null], [92, "doses:3:2027-01-15:20:30:4", 4, 3, "doses", "queued", 0, 1817728623, 1817728623, null], [93, "refills:2:0000000000000002:2027-01-16:4", 4, 2, "refills", "queued", 0, 1817728624, 1817728624, null], [94, "results:9:4", 4, 4, "results", "queued", 0, 1817732226, 1817732226, null], [95, "results:9:1", 1, 1, "results", "queued", 0, 1817732227, 1817732227, null], [97, "refills:4:0000000000000000:2027-01-17:1", 1, 4, "refills", "queued", 0, 1817732288, 1817732288, null], [98, "doses:2:2027-01-15:08:00:4", 4, 2, "doses", "queued", 0, 1823090294, 1823090294, null], [99, "doses:3:2027-01-16:08:00:3", 3, 3, "doses", "queued", 0, 1823090294, 1823090294, null]]
+want.off	[1, 2, "results"]	true
+sent.make	[1823094793, "doses:1:3038491:2", 2, 1, "doses"]	true
+want.wants	[1, 2, "doses"]	false
+want.on	[1823098394, 4, 4, "refills_named", "sanguity-made-up-0000000000000057"]	true
+want.choices	[2]	[{"doses": false, "id": 1, "name": "a", "refills": false, "refills_named": false, "results": false}, {"doses": false, "id": 2, "name": "b", "refills": false, "refills_named": false, "results": false}, {"doses": true, "id": 4, "name": "\u00c9a", "refills": false, "refills_named": false, "results": false}]
+sent.look	[1823098395, true, [true, false, true, true, true, true, false, false, true, true, true, true, true, false, true, true, true, false, true, true, true, true, false, false, true, false, false, true, true, true, false, true, true, true, true, true, true, true, true, true, false, true, false, true, false, true, false, false, true, false, true, false, true, false, true, false, true, false, true, false]]	[2, [["results", 4, "\u00c9a"], ["results", 4, "\u00c9a"], ["results", 1, "a"]]]
+want.on	[1823098396, 1, 1, "refills_named", "sanguity-made-up-0000000000000057"]	true
+sent.make	[1823098396, "refills:1:0000000000000001:2027-01-17:2", 2, 1, "refills"]	true
+topic.renewed	[3]	false
+sent.make	[1823098996, "doses:2:2027-01-15:08:00:4", 1, 4, "doses"]	false
+want.choices	[1]	[{"doses": true, "id": 1, "name": "a", "refills": true, "refills_named": true, "results": true}, {"doses": false, "id": 2, "name": "b", "refills": false, "refills_named": false, "results": false}, {"doses": true, "id": 3, "name": "B", "refills": true, "refills_named": false, "results": true}, {"doses": true, "id": 4, "name": "\u00c9a", "refills": true, "refills_named": true, "results": false}]
+want.off	[3, 1, "doses"]	false
+sent.look	[1823100197, true, [true, true, true, true, false, false, false, true, true, true, true, true, true, false, false, true, false, true, false, true, false, true, false, true, false, false, false, true, true, false, true, true, true, false, false, false, true, true, false, false, false, true, false, true, true, true, true, false, false, false, true, true, false, false, true, true, false, true, true, false]]	[1, [["results", 4, "\u00c9a"]]]
+want.drop_lost	[]	0
+want.people	[3, "refills_named"]	[]
+want.on	[1823100799, 1, 1, "refills_named", "sanguity-made-up-0000000000000057"]	false
+sent.look	[1823100799, true, [true, true, true, true, true, false, true, true, true, true, false, true, true, false, false, false, false, false, true, true, false, false, true, false, false, true, true, false, true, true, false, true, false, false, false, true, true, false, true, true, false, true, false, true, false, true, true, false, true, false, true, true, true, true, true, false, false, false, true, true]]	[0, []]
+sent.make	[1823100800, "doses:4:2027-01-17:08:00:1", 1, 4, "doses"]	true
+sent.again	[1823100800, "refills:1:0000000000000001:2027-01-17:2", 1823050800]	true
+want.on	[1823101100, 2, 3, "doses", "sanguity-made-up-0000000000000057"]	true
+topic.get	[4]	"sanguity-made-up-0000000000000056"
+sent.made	["doses:4:2027-01-17:08:00:1", 1823100801]	false
+sent.made	["doses:4:2027-01-17:08:00:1", null]	true
+topic.renewed	[3]	false
+sent.make	[1823188101, "doses:1:3038646:2", 2, 1, "doses"]	true
+sent.results	[1823188400, 3, 10, []]	2
+topic.renew	[1823189001, 2, "sanguity-made-up-0000000000000057"]	true
+want.on	[1823189001, 4, 1, "refills", "sanguity-made-up-0000000000000058"]	true
+want.first	[1, "refills"]	1
+topic.seen	[1]	false
+want.profiles	["results"]	[1, 3, 4]
+want.count	[]	3
+rows	["notify_topics"]	[[1, ["sealed", "sanguity-made-up-0000000000000053"], 1823089094, null], [2, ["sealed", "sanguity-made-up-0000000000000057"], 1823189001, 1823189001], [3, ["sealed", "sanguity-made-up-0000000000000055"], 1823089694, null], [4, ["sealed", "sanguity-made-up-0000000000000056"], 1823093894, null]]
+rows	["notify_optins"]	[[1, 1, "refills", 1800014294], [1, 4, "refills", 1800018499], [1, 4, "doses", 1805383762], [1, 1, "results", 1805383764], [1, 3, "refills", 1805482054], [1, 3, "results", 1805492025], [4, 4, "refills", 1806187503], [1, 4, "refills_named", 1806189307], [4, 4, "results", 1811640501], [4, 3, "results", 1811640861], [1, 1, "doses", 1811645858], [1, 3, "doses", 1817006323], [4, 3, "doses", 1817109951], [2, 4, "doses", 1823089093], [4, 4, "refills_named", 1823098394], [1, 1, "refills_named", 1823098396], [2, 3, "doses", 1823101100], [4, 1, "refills", 1823189001]]
+rows	["notify_sent"]	[[98, "doses:2:2027-01-15:08:00:4", 4, 2, "doses", "dropped", 0, 1823098695, 1823090294, null], [99, "doses:3:2027-01-16:08:00:3", 3, 3, "doses", "dropped", 0, 1823098695, 1823090294, null], [100, "doses:1:3038491:2", 2, 1, "doses", "dropped", 0, 1823098695, 1823094793, null], [101, "refills:1:0000000000000001:2027-01-17:2", 2, 1, "refills", "queued", 0, 1823100800, 1823100800, null], [103, "doses:4:2027-01-17:08:00:1", 1, 4, "doses", "queued", 0, 1823100800, 1823100800, null], [104, "doses:1:3038646:2", 2, 1, "doses", "queued", 0, 1823188101, 1823188101, null], [105, "results:10:1", 1, 3, "results", "queued", 0, 1823188400, 1823188400, null], [106, "results:10:4", 4, 3, "results", "queued", 0, 1823188400, 1823188400, null]]
+sent.make	[1828545802, "doses:1:3038491:2", 4, 2, "doses"]	false
+sent.look	[1828549402, true, [true, true, false, false, true, true, false, false, true, true, true, true, false, true, true, false, false, false, true, false, true, true, true, true, false, false, true, true, true, false, true, false, true, false, false, true, true, false, true, true, false, true, true, true, true, true, false, false, false, false, false, true, true, false, true, false, false, false, false, false]]	[2, [["results", 1, "B"], ["results", 4, "B"]]]
+sent.make	[1828549402, "doses:3:3047582:2", 2, 3, "doses"]	true
+sent.results	[1828549402, 1, 11, [1, 3]]	0
+want.choices	[2]	[{"doses": false, "id": 1, "name": "a", "refills": false, "refills_named": false, "results": false}, {"doses": false, "id": 2, "name": "b", "refills": false, "refills_named": false, "results": false}, {"doses": true, "id": 4, "name": "\u00c9a", "refills": false, "refills_named": false, "results": false}]
+want.on	[1828635802, 2, 2, "refills_named", "sanguity-made-up-0000000000000058"]	"needs"
+want.first	[4, "refills_named"]	1
+want.off	[4, 4, "refills_named"]	true
+want.wants	[1, 1, "refills"]	true
+topic.renew	[1828636403, 2, "sanguity-made-up-0000000000000058"]	true
+want.choices	[4]	[{"doses": true, "id": 3, "name": "B", "refills": false, "refills_named": false, "results": true}, {"doses": false, "id": 4, "name": "\u00c9a", "refills": true, "refills_named": false, "results": true}]
+want.choices	[2]	[{"doses": false, "id": 1, "name": "a", "refills": false, "refills_named": false, "results": false}, {"doses": false, "id": 2, "name": "b", "refills": false, "refills_named": false, "results": false}, {"doses": true, "id": 4, "name": "\u00c9a", "refills": false, "refills_named": false, "results": false}]
+want.off	[2, 3, "results"]	false
+sent.made	["doses:2:2027-01-15:08:00:3", 1828636463]	false
+sent.made	["doses:2:2027-01-15:08:00:3", null]	false
+topic.get	[4]	"sanguity-made-up-0000000000000056"
+want.choices	[4]	[{"doses": true, "id": 3, "name": "B", "refills": false, "refills_named": false, "results": true}, {"doses": false, "id": 4, "name": "\u00c9a", "refills": true, "refills_named": false, "results": true}]
+want.on	[1828636465, 2, 2, "refills", "sanguity-made-up-0000000000000059"]	true
+sql	["UPDATE users SET disabled=0 WHERE id=3"]	null
+sent.make	[1828636466, "refills:4:0000000000000001:2027-01-16:4", 4, 4, "refills"]	true
+sent.make	[1828636766, "doses:3:3047727:2", 2, 3, "doses"]	true
+sent.results	[1828636767, 1, 11, []]	1
+want.off	[3, 1, "doses"]	false
+want.profiles	["doses"]	[1, 3, 4]
+want.count	[]	3
+want.off	[3, 3, "results"]	false
+want.on	[1828640428, 3, 2, "doses", "sanguity-made-up-0000000000000059"]	true
+want.off	[3, 1, "doses"]	false
+want.first	[1, "refills_named"]	1
+want.people	[1, "results"]	[[1, 1805383764]]
+topic.renewed	[2]	true
+sent.make	[1828640428, "doses:4:3047734:4", 4, 4, "doses"]	true
+rows	["notify_topics"]	[[1, ["sealed", "sanguity-made-up-0000000000000053"], 1823089094, null], [2, ["sealed", "sanguity-made-up-0000000000000058"], 1828636403, 1828636403], [3, ["sealed", "sanguity-made-up-0000000000000055"], 1823089694, null], [4, ["sealed", "sanguity-made-up-0000000000000056"], 1823093894, null]]
+rows	["notify_optins"]	[[1, 1, "refills", 1800014294], [1, 4, "refills", 1800018499], [1, 4, "doses", 1805383762], [1, 1, "results", 1805383764], [1, 3, "refills", 1805482054], [1, 3, "results", 1805492025], [4, 4, "refills", 1806187503], [1, 4, "refills_named", 1806189307], [4, 4, "results", 1811640501], [4, 3, "results", 1811640861], [1, 1, "doses", 1811645858], [1, 3, "doses", 1817006323], [4, 3, "doses", 1817109951], [2, 4, "doses", 1823089093], [1, 1, "refills_named", 1823098396], [2, 3, "doses", 1823101100], [4, 1, "refills", 1823189001], [2, 2, "refills", 1828636465], [3, 2, "doses", 1828640428]]
+rows	["notify_sent"]	[[108, "doses:3:3047582:2", 2, 3, "doses", "queued", 0, 1828549402, 1828549402, null], [109, "refills:4:0000000000000001:2027-01-16:4", 4, 4, "refills", "queued", 0, 1828636466, 1828636466, null], [110, "doses:3:3047727:2", 2, 3, "doses", "queued", 0, 1828636766, 1828636766, null], [111, "results:11:1", 1, 1, "results", "queued", 0, 1828636767, 1828636767, null], [112, "doses:4:3047734:4", 4, 4, "doses", "queued", 0, 1828640428, 1828640428, null]]
+sent.results	[1828640429, 2, 11, []]	0
+raw	["notify_topics", ["user_id", "topic", "created", "renewed"], [[1, "enc:1:Yw3NKQAAAAAAAAAAAAAANkgH8rjbhLSlzFsryz8Qu8J2rTaZg/5J/T/iklM2bKllhAUTbsl2Awtagypkn9Vtpr4=", 1823089094, null], [2, "enc:1:Yw3NKQAAAAAAAAAAAAAAO1ei8S+h/pHSqilTTu80c4sP35IPKOPyD+oEz1CM/DSGushzMwdxGKC1JKcJAtXvGO8=", 1828636403, 1828636403], [3, "enc:1:Yw3NKQAAAAAAAAAAAAAAOE6mooIQ1T/aYwqHjO242FV+d+4cWYeOrCGN6cEjvXopbjev6TVPw/UdAfnFSElyZgc=", 1823089694, null], [4, "enc:1:Yw3NKQAAAAAAAAAAAAAAORub/KKjsERl0NChs6njbEiYxOEoW5hNSBS8YWvayoaGLbI0pKfPt8AeCLY3dGwORuU=", 1823093894, null]]]	null
+raw	["notify_optins", ["user_id", "profile_id", "kind", "created"], [[1, 1, "refills", 1800014294], [1, 4, "refills", 1800018499], [1, 4, "doses", 1805383762], [1, 1, "results", 1805383764], [1, 3, "refills", 1805482054], [1, 3, "results", 1805492025], [4, 4, "refills", 1806187503], [1, 4, "refills_named", 1806189307], [4, 4, "results", 1811640501], [4, 3, "results", 1811640861], [1, 1, "doses", 1811645858], [1, 3, "doses", 1817006323], [4, 3, "doses", 1817109951], [2, 4, "doses", 1823089093], [1, 1, "refills_named", 1823098396], [2, 3, "doses", 1823101100], [4, 1, "refills", 1823189001], [2, 2, "refills", 1828636465], [3, 2, "doses", 1828640428]]]	null
+raw	["notify_sent", ["id", "key", "user_id", "profile_id", "kind", "state", "tries", "next_at", "created", "sent"], [[108, "doses:3:3047582:2", 2, 3, "doses", "queued", 0, 1828549402, 1828549402, null], [109, "refills:4:0000000000000001:2027-01-16:4", 4, 4, "refills", "queued", 0, 1828636466, 1828636466, null], [110, "doses:3:3047727:2", 2, 3, "doses", "queued", 0, 1828636766, 1828636766, null], [111, "results:11:1", 1, 1, "results", "queued", 0, 1828636767, 1828636767, null], [112, "doses:4:3047734:4", 4, 4, "doses", "queued", 0, 1828640428, 1828640428, null]]]	null
+sent.made	["doses:4:2027-01-17:08:00:1", 1828640490]	false
+sent.made	["doses:4:3047734:1", null]	false
+sent.made	["doses:1:2027-01-15:08:00:4", 1828640490]	false
+sent.made	["refills:1:0000000000000001:2027-01-15:4", null]	false
+want.profiles	["refills_named"]	[1, 4]
+want.count	[]	4
+sql	["INSERT OR REPLACE INTO memberships(user_id, profile_id, role) VALUES(2, 1, 'viewer')"]	null
+topic.get	[2]	"sanguity-made-up-0000000000000058"
+want.off	[3, 1, "doses"]	false
+topic.renew	[1828644690, 4, "sanguity-made-up-0000000000000059"]	true
+want.on	[1828644691, 4, 4, "doses", "sanguity-made-up-0000000000000060"]	true
+sent.results	[1834001491, 1, 12, []]	1
+sent.results	[1834001492, 2, 13, [1, 3]]	0
+sent.make	[1834001492, "refills:4:0000000000000001:2027-01-16:4", 3, 1, "refills"]	false
+sql	["INSERT OR REPLACE INTO memberships(user_id, profile_id, role) VALUES(1, 4, 'viewer')"]	null
+want.on	[1834001492, 3, 1, "refills", "sanguity-made-up-0000000000000060"]	true
+sent.made	["doses:3:2027-01-15:08:00:3", 1834001493]	false
+sent.made	["refills:3:0000000000000002:2027-01-15:3", null]	false
+sql	["UPDATE users SET disabled=0 WHERE id=3"]	null
+want.people	[1, "refills_named"]	[[1, 1823098396]]
+topic.seen	[2]	true
+want.on	[1834005392, 4, 2, "results", "sanguity-made-up-0000000000000060"]	true
+want.people	[1, "doses"]	[[1, 1811645858]]
+want.on	[1834005692, 2, 1, "results", "sanguity-made-up-0000000000000060"]	true
+sent.look	[1834005692, true, [false, true, true, false, false, true, false, false, true, true, true, true, true, true, false, true, true, true, true, false, false, false, true, false, true, true, true, true, false, false, true, false, true, false, true, true, false, true, true, true, true, true, true, true, true, true, false, false, false, true, true, false, true, false, false, true, true, true, false, true]]	[1, [["results", 1, "a"], ["results", 1, "a"]]]
+want.people	[1, "doses"]	[[1, 1811645858]]
+want.choices	[1]	[{"doses": true, "id": 1, "name": "a", "refills": true, "refills_named": true, "results": true}, {"doses": false, "id": 2, "name": "b", "refills": false, "refills_named": false, "results": false}, {"doses": true, "id": 3, "name": "B", "refills": true, "refills_named": false, "results": true}, {"doses": true, "id": 4, "name": "\u00c9a", "refills": true, "refills_named": true, "results": false}]
+want.on	[1834005993, 4, 1, "refills_named", "sanguity-made-up-0000000000000060"]	"needs"
+want.people	[1, "results"]	[[1, 1805383764], [2, 1834005692]]
+want.first	[4, "refills_named"]	1
+sent.results	[1834009594, 3, 14, [1, 3]]	1
+want.off	[1, 2, "refills_named"]	false
+want.choices	[1]	[{"doses": true, "id": 1, "name": "a", "refills": true, "refills_named": true, "results": true}, {"doses": false, "id": 2, "name": "b", "refills": false, "refills_named": false, "results": false}, {"doses": true, "id": 3, "name": "B", "refills": true, "refills_named": false, "results": true}, {"doses": true, "id": 4, "name": "\u00c9a", "refills": true, "refills_named": true, "results": false}]
+rows	["notify_topics"]	[[1, ["sealed", "sanguity-made-up-0000000000000053"], 1823089094, null], [2, ["sealed", "sanguity-made-up-0000000000000058"], 1828636403, null], [3, ["sealed", "sanguity-made-up-0000000000000055"], 1823089694, null], [4, ["sealed", "sanguity-made-up-0000000000000059"], 1828644690, 1828644690]]
+rows	["notify_optins"]	[[1, 1, "refills", 1800014294], [1, 4, "refills", 1800018499], [1, 4, "doses", 1805383762], [1, 1, "results", 1805383764], [1, 3, "refills", 1805482054], [1, 3, "results", 1805492025], [4, 4, "refills", 1806187503], [1, 4, "refills_named", 1806189307], [4, 4, "results", 1811640501], [4, 3, "results", 1811640861], [1, 1, "doses", 1811645858], [1, 3, "doses", 1817006323], [4, 3, "doses", 1817109951], [2, 4, "doses", 1823089093], [1, 1, "refills_named", 1823098396], [2, 3, "doses", 1823101100], [4, 1, "refills", 1823189001], [2, 2, "refills", 1828636465], [3, 2, "doses", 1828640428], [4, 4, "doses", 1828644691], [3, 1, "refills", 1834001492], [4, 2, "results", 1834005392], [2, 1, "results", 1834005692]]
+rows	["notify_sent"]	[[111, "results:11:1", 1, 1, "results", "queued", 1, 1834005752, 1828636767, null], [113, "results:12:1", 1, 1, "results", "sent", 1, 1834005992, 1834001491, 1834005692], [115, "results:14:4", 4, 3, "results", "queued", 0, 1834009594, 1834009594, null]]
+want.first	[2, "doses"]	3
+topic.get	[4]	"sanguity-made-up-0000000000000059"
+sent.make	[1834009598, "doses:4:3056682:1", 1, 4, "doses"]	true
+want.on	[1834009598, 2, 3, "doses", "sanguity-made-up-0000000000000060"]	false
+want.first	[1, "doses"]	1
+want.people	[2, "refills"]	[[2, 1828636465]]
+want.on	[1834009900, 2, 4, "refills", "sanguity-made-up-0000000000000060"]	true
+want.people	[1, "refills_named"]	[[1, 1823098396]]
+want.wants	[2, 3, "refills_named"]	false
+sent.make	[1834013501, "results:14:4", 3, 1, "results"]	false
+sent.look	[1834013561, true, [false, false, false, true, false, false, true, true, true, true, true, true, true, true, true, false, true, false, true, false, true, false, false, false, false, true, true, false, true, false, false, true, true, false, false, true, true, false, true, true, true, false, true, true, true, true, true, false, true, false, false, true, true, true, false, true, false, false, true, true]]	[0, [["results", 1, "a"], ["results", 4, "B"]]]
+sent.make	[1834013562, "refills:4:0000000000000002:2027-01-15:2", 2, 4, "refills"]	true
+topic.renew	[1834013562, 1, "sanguity-made-up-0000000000000060"]	true
+want.on	[1834013563, 1, 1, "refills", "sanguity-made-up-0000000000000061"]	false
+want.on	[1834013563, 3, 1, "refills_named", "sanguity-made-up-0000000000000061"]	"needs"
+sent.make	[1834014163, "refills:1:0000000000000000:2027-01-17:3", 3, 1, "refills"]	true
+sent.look	[1834014164, true, [false, true, false, true, true, true, false, true, false, true, true, true, true, true, false, true, true, true, true, true, false, false, true, true, true, true, false, true, false, false, true, true, false, false, false, true, false, false, true, false, true, false, false, false, false, true, false, true, false, true, false, true, true, false, false, true, true, true, false, true]]	[1, [["results", 1, "a"], ["results", 4, "B"], ["refills", 2, "\u00c9a"]]]
+topic.get	[2]	"sanguity-made-up-0000000000000058"
+topic.renew	[1834100565, 4, "sanguity-made-up-0000000000000061"]	true
+sent.make	[1834705365, "doses:3:3057842:3", 3, 3, "doses"]	true
+topic.renew	[1834705365, 3, "sanguity-made-up-0000000000000062"]	true
+sent.look	[1834705366, true, [false, true, true, true, true, true, true, false, true, true, true, true, true, true, true, true, false, false, false, true, true, true, true, true, false, true, false, true, false, true, true, false, false, true, true, true, true, false, false, false, true, true, true, false, true, true, true, false, true, true, true, true, true, true, true, true, true, true, false, true]]	[0, [["results", 1, "a"]]]
+sent.again	[1834705367, "refills:1:0000000000000000:2027-01-17:3", 1834705367]	true
+sent.make	[1834705367, "refills:4:0000000000000002:2027-01-15:2", 4, 2, "refills"]	false
+want.people	[1, "results"]	[[1, 1805383764], [2, 1834005692]]
+want.people	[1, "refills"]	[[1, 1800014294]]
+want.on	[1834705369, 4, 1, "results", "sanguity-made-up-0000000000000063"]	true
+want.people	[2, "refills_named"]	[]
+sent.look	[1834705370, true, [true, true, false, true, true, true, true, true, false, false, true, false, true, true, true, true, true, true, true, true, true, true, false, false, true, false, false, false, true, false, true, false, true, false, false, true, false, true, true, false, false, false, false, true, true, true, false, true, true, true, false, true, true, true, true, true, true, true, false, false]]	[0, []]
+want.wants	[2, 1, "doses"]	false
+rows	["notify_topics"]	[[1, ["sealed", "sanguity-made-up-0000000000000060"], 1834013562, 1834013562], [2, ["sealed", "sanguity-made-up-0000000000000058"], 1828636403, null], [3, ["sealed", "sanguity-made-up-0000000000000062"], 1834705365, 1834705365], [4, ["sealed", "sanguity-made-up-0000000000000061"], 1834100565, 1834100565]]
+rows	["notify_optins"]	[[1, 1, "refills", 1800014294], [1, 4, "refills", 1800018499], [1, 4, "doses", 1805383762], [1, 1, "results", 1805383764], [1, 3, "refills", 1805482054], [1, 3, "results", 1805492025], [4, 4, "refills", 1806187503], [1, 4, "refills_named", 1806189307], [4, 4, "results", 1811640501], [4, 3, "results", 1811640861], [1, 1, "doses", 1811645858], [1, 3, "doses", 1817006323], [4, 3, "doses", 1817109951], [2, 4, "doses", 1823089093], [1, 1, "refills_named", 1823098396], [2, 3, "doses", 1823101100], [4, 1, "refills", 1823189001], [2, 2, "refills", 1828636465], [3, 2, "doses", 1828640428], [4, 4, "doses", 1828644691], [3, 1, "refills", 1834001492], [4, 2, "results", 1834005392], [2, 1, "results", 1834005692], [2, 4, "refills", 1834009900], [4, 1, "results", 1834705369]]
+rows	["notify_sent"]	[[118, "refills:4:0000000000000002:2027-01-15:2", 2, 4, "refills", "dropped", 1, 1834705666, 1834013562, null], [119, "refills:1:0000000000000000:2027-01-17:3", 3, 1, "refills", "dropped", 0, 1834705670, 1834705367, null], [120, "doses:3:3057842:3", 3, 3, "doses", "dropped", 0, 1834705666, 1834705365, null]]
+want.off	[2, 2, "refills_named"]	false
+want.on	[1834705430, 4, 4, "refills", "sanguity-made-up-0000000000000063"]	false
+topic.get	[4]	"sanguity-made-up-0000000000000061"
+sent.make	[1835310230, "refills:3:0000000000000000:2027-01-17:1", 1, 3, "refills"]	true
+want.on	[1835313830, 4, 1, "refills_named", "sanguity-made-up-0000000000000063"]	"needs"
+want.off	[4, 1, "refills_named"]	false
+want.on	[1835313831, 1, 1, "results", "sanguity-made-up-0000000000000063"]	false
+want.off	[4, 4, "refills"]	true
+topic.count	[]	4
+topic.all_new	[1835313833, ["sanguity-made-up-0000000000000063", "sanguity-made-up-0000000000000064", "sanguity-made-up-0000000000000065", "sanguity-made-up-0000000000000066"]]	null
+sent.make	[1835317433, "refills:2:0000000000000000:2027-01-15:3", 3, 2, "refills"]	true
+want.profiles	["refills_named"]	[1, 4]
+want.count	[]	4
+topic.seen	[2]	true
+want.on	[1835403834, 2, 4, "refills_named", "sanguity-made-up-0000000000000067"]	true
+sent.results	[1835403834, 2, 15, [1, 3]]	0
+sent.look	[1835403835, true, [true, true, true, false, true, true, true, false, true, true, false, true, false, true, true, false, false, true, true, false, true, true, true, true, false, false, true, false, true, true, true, false, true, true, true, true, false, false, true, true, true, false, true, true, true, true, true, false, true, false, false, false, false, true, true, true, false, false, true, true]]	[0, []]
+want.off	[4, 3, "refills_named"]	false
+want.drop_lost	[]	5
+want.drop_lost	[]	0
+want.on	[1835403837, 2, 1, "refills", "sanguity-made-up-0000000000000067"]	true
+sent.made	["doses:1:2027-01-15:20:30:2", 1835404439]	false
+sent.made	["doses:1:3059007:2", null]	false
+topic.get	[3]	"sanguity-made-up-0000000000000065"
+topic.count	[]	4
+topic.all_new	[1835404737, ["sanguity-made-up-0000000000000067", "sanguity-made-up-0000000000000068", "sanguity-made-up-0000000000000069", "sanguity-made-up-0000000000000070"]]	null
+sent.make	[1835405337, "refills:2:0000000000000002:2027-01-17:3", 3, 2, "refills"]	true
+sent.results	[1835405338, 2, 16, [1, 3]]	0
+want.off	[2, 1, "refills"]	true
+sent.look	[1835405339, true, [false, false, false, true, true, true, false, true, true, false, true, true, true, false, false, true, true, false, true, true, true, true, true, true, true, true, true, false, true, false, true, false, false, true, true, false, true, true, false, false, false, false, true, false, true, true, false, false, true, false, true, true, false, false, false, true, true, true, true, false]]	[0, []]
+topic.seen	[3]	true
+sent.results	[1835405939, 2, 16, [1]]	0
+sent.made	["doses:1:2027-01-15:20:30:3", 1835405940]	false
+sent.made	["doses:1:2027-01-15:20:30:3", null]	false
+topic.put	[1835405941, 4, "sanguity-made-up-0000000000000071", null]	null
+rows	["notify_topics"]	[[1, ["sealed", "sanguity-made-up-0000000000000067"], 1835404737, 1835404737], [2, ["sealed", "sanguity-made-up-0000000000000068"], 1835404737, 1835404737], [3, ["sealed", "sanguity-made-up-0000000000000069"], 1835404737, null], [4, ["sealed", "sanguity-made-up-0000000000000071"], 1835405941, null]]
+rows	["notify_optins"]	[[1, 1, "refills", 1800014294], [1, 4, "refills", 1800018499], [1, 4, "doses", 1805383762], [1, 1, "results", 1805383764], [1, 3, "refills", 1805482054], [1, 3, "results", 1805492025], [1, 4, "refills_named", 1806189307], [4, 4, "results", 1811640501], [4, 3, "results", 1811640861], [1, 1, "doses", 1811645858], [1, 3, "doses", 1817006323], [4, 3, "doses", 1817109951], [2, 4, "doses", 1823089093], [1, 1, "refills_named", 1823098396], [2, 2, "refills", 1828636465], [3, 2, "doses", 1828640428], [4, 4, "doses", 1828644691], [2, 1, "results", 1834005692], [2, 4, "refills", 1834009900], [2, 4, "refills_named", 1835403834]]
+rows	["notify_sent"]	[[118, "refills:4:0000000000000002:2027-01-15:2", 2, 4, "refills", "dropped", 1, 1834705666, 1834013562, null], [119, "refills:1:0000000000000000:2027-01-17:3", 3, 1, "refills", "dropped", 0, 1834705670, 1834705367, null], [122, "refills:3:0000000000000000:2027-01-17:1", 1, 3, "refills", "dropped", 0, 1835404135, 1835310230, null], [123, "refills:2:0000000000000000:2027-01-15:3", 3, 2, "refills", "dropped", 0, 1835404135, 1835317433, null], [124, "refills:2:0000000000000002:2027-01-17:3", 3, 2, "refills", "dropped", 0, 1835405639, 1835405337, null]]
+sent.look	[1835406541, true, [true, true, true, true, true, true, false, true, true, false, true, true, true, true, true, true, false, true, true, false, true, false, true, true, false, true, true, false, false, true, true, false, true, true, true, false, true, true, true, false, false, false, false, false, false, false, true, false, true, false, true, true, true, false, false, false, true, true, false, true]]	[0, []]
+want.wants	[3, 1, "refills_named"]	false
+topic.put	[1835410141, 4, "sanguity-made-up-0000000000000072", null]	null
+sql	["UPDATE users SET disabled=0 WHERE id=2"]	null
+want.off	[3, 1, "results"]	false
+topic.get	[4]	"sanguity-made-up-0000000000000072"
+sql	["UPDATE users SET disabled=0 WHERE id=1"]	null
+want.off	[3, 1, "doses"]	false
+topic.renew	[1835413744, 1, "sanguity-made-up-0000000000000073"]	true
+topic.renew	[1835413745, 3, "sanguity-made-up-0000000000000074"]	true
+want.people	[1, "refills"]	[[1, 1800014294]]
+want.choices	[3]	[{"doses": true, "id": 2, "name": "b", "refills": false, "refills_named": false, "results": false}]
+sent.make	[1835413806, "refills:2:0000000000000002:2027-01-17:3", 3, 1, "refills"]	false
+sent.look	[1835413806, true, [true, true, false, true, true, false, false, true, false, true, false, true, false, true, true, true, false, true, true, false, false, false, true, true, false, true, true, true, true, true, false, false, false, true, true, true, true, true, true, false, true, false, true, false, false, true, false, false, true, false, true, false, true, true, true, true, true, true, false, true]]	[0, []]
+sent.make	[1835413807, "refills:1:0000000000000000:2027-01-15:3", 3, 1, "refills"]	true
+sent.make	[1835413807, "refills:1:0000000000000000:2027-01-16:2", 2, 1, "refills"]	true
+want.on	[1835413808, 2, 4, "results", "sanguity-made-up-0000000000000075"]	true
+sent.again	[1835413808, "refills:1:0000000000000000:2027-01-17:3", 1835363808]	true
+sent.look	[1835413808, true, [true, true, false, true, false, false, true, false, false, true, false, true, false, false, true, true, true, false, true, false, false, true, true, true, true, false, false, false, true, true, false, false, true, false, true, true, false, true, false, false, false, true, false, false, false, true, false, true, true, true, true, true, true, false, false, true, false, true, true, false]]	[0, []]
+sent.again	[1835413809, "refills:2:0000000000000002:2027-01-17:3", 1835363809]	true
+want.profiles	["doses"]	[1, 2, 3, 4]
+want.count	[]	4
+sent.again	[1835414411, "refills:2:0000000000000000:2027-01-15:3", 1835364411]	true
+want.on	[1835418011, 3, 4, "doses", "sanguity-made-up-0000000000000075"]	true
+sent.made	["doses:3:2027-01-17:20:30:2", 1835418012]	false
+sent.made	["refills:1:0000000000000000:2027-01-15:3", null]	true
+want.people	[1, "refills"]	[[1, 1800014294]]
+sent.make	[1835418014, "doses:4:2027-01-15:20:30:1", 1, 4, "doses"]	true
+want.on	[1835418015, 1, 1, "results", "sanguity-made-up-0000000000000075"]	false
+sent.look	[1835418015, true, [false, true, true, true, false, true, false, false, true, false, false, true, true, true, false, true, true, false, false, true, true, true, true, true, true, false, true, false, false, false, false, true, true, true, false, true, false, true, false, true, true, true, true, true, true, false, false, true, true, true, false, true, false, true, false, false, true, true, false, true]]	[0, [["doses", 1, "\u00c9a"]]]
+sent.look	[1835418016, true, [true, false, false, false, false, true, true, false, true, true, true, false, false, true, true, true, true, true, false, false, true, true, true, true, true, true, true, false, true, true, false, true, false, false, true, true, true, true, true, false, true, true, true, false, true, true, true, true, false, false, false, true, false, false, false, true, true, false, true, true]]	[0, []]
+want.off	[3, 1, "refills_named"]	false
+rows	["notify_topics"]	[[1, ["sealed", "sanguity-made-up-0000000000000073"], 1835413744, 1835413744], [2, ["sealed", "sanguity-made-up-0000000000000068"], 1835404737, 1835404737], [3, ["sealed", "sanguity-made-up-0000000000000074"], 1835413745, 1835413745], [4, ["sealed", "sanguity-made-up-0000000000000072"], 1835410141, null]]
+rows	["notify_optins"]	[[1, 1, "refills", 1800014294], [1, 4, "refills", 1800018499], [1, 4, "doses", 1805383762], [1, 1, "results", 1805383764], [1, 3, "refills", 1805482054], [1, 3, "results", 1805492025], [1, 4, "refills_named", 1806189307], [4, 4, "results", 1811640501], [4, 3, "results", 1811640861], [1, 1, "doses", 1811645858], [1, 3, "doses", 1817006323], [4, 3, "doses", 1817109951], [2, 4, "doses", 1823089093], [1, 1, "refills_named", 1823098396], [2, 2, "refills", 1828636465], [3, 2, "doses", 1828640428], [4, 4, "doses", 1828644691], [2, 1, "results", 1834005692], [2, 4, "refills", 1834009900], [2, 4, "refills_named", 1835403834], [2, 4, "results", 1835413808], [3, 4, "doses", 1835418011]]
+rows	["notify_sent"]	[[118, "refills:4:0000000000000002:2027-01-15:2", 2, 4, "refills", "dropped", 1, 1834705666, 1834013562, null], [119, "refills:1:0000000000000000:2027-01-17:3", 3, 1, "refills", "dropped", 0, 1835414108, 1835413808, null], [122, "refills:3:0000000000000000:2027-01-17:1", 1, 3, "refills", "dropped", 0, 1835404135, 1835310230, null], [123, "refills:2:0000000000000000:2027-01-15:3", 3, 2, "refills", "dropped", 0, 1835418315, 1835414411, null], [124, "refills:2:0000000000000002:2027-01-17:3", 3, 2, "refills", "dropped", 0, 1835418315, 1835413809, null], [126, "refills:1:0000000000000000:2027-01-15:3", 3, 1, "refills", "dropped", 0, 1835414108, 1835413807, null], [127, "refills:1:0000000000000000:2027-01-16:2", 2, 1, "refills", "dropped", 0, 1835414108, 1835413807, null], [128, "doses:4:2027-01-15:20:30:1", 1, 4, "doses", "queued", 1, 1835418075, 1835418014, null]]
+sent.look	[1835504417, true, [false, true, true, true, false, false, false, true, true, true, false, false, false, false, true, false, false, true, false, false, true, false, false, true, true, true, false, false, true, true, false, true, false, true, true, true, true, false, true, true, true, false, false, true, false, true, false, true, true, true, false, true, true, true, true, true, false, true, false, true]]	[0, []]
+sent.make	[1835505018, "doses:1:3059175:1", 1, 1, "doses"]	true
+want.on	[1835505018, 4, 1, "refills", "sanguity-made-up-0000000000000075"]	true
+want.on	[1835505619, 2, 4, "results", "sanguity-made-up-0000000000000075"]	false
+topic.get	[1]	"sanguity-made-up-0000000000000073"
+want.choices	[2]	[{"doses": false, "id": 1, "name": "a", "refills": false, "refills_named": false, "results": true}, {"doses": false, "id": 2, "name": "b", "refills": true, "refills_named": false, "results": false}, {"doses": true, "id": 4, "name": "\u00c9a", "refills": true, "refills_named": true, "results": true}]
+sent.look	[1835505621, true, [true, false, true, true, true, true, false, false, true, true, true, true, false, true, false, true, false, false, true, true, false, true, true, true, true, true, false, true, false, false, true, false, true, true, false, false, false, true, true, true, true, true, true, false, false, false, true, false, true, true, false, false, false, true, false, true, true, true, true, true]]	[1, [["doses", 1, "a"]]]
+want.on	[1835505920, 2, 3, "refills_named", "sanguity-made-up-0000000000000075"]	"needs"
+sent.look	[1835505920, true, [true, true, true, true, false, true, true, true, true, true, true, true, true, true, true, true, false, false, false, false, false, false, true, false, true, true, true, true, true, true, true, true, true, true, true, true, true, false, true, true, false, true, false, true, true, false, false, true, false, true, true, false, true, true, false, true, false, false, false, true]]	[0, []]
+sent.make	[1835505921, "doses:1:3059176:3", 3, 1, "doses"]	true
+want.on	[1835505922, 3, 3, "results", "sanguity-made-up-0000000000000075"]	true
+sent.look	[1835505922, true, [true, true, false, true, false, false, false, true, true, false, true, true, true, true, false, true, true, true, false, false, true, false, false, true, true, true, true, true, true, true, false, true, true, true, false, true, true, false, false, true, false, true, true, true, false, false, false, true, false, true, false, true, true, false, true, false, true, true, true, true]]	[0, []]
+want.first	[2, "refills_named"]	null
+want.profiles	["doses"]	[1, 2, 3, 4]
+want.count	[]	4
+want.on	[1835509822, 4, 1, "refills_named", "sanguity-made-up-0000000000000075"]	"needs"
+sent.look	[1835513422, true, [true, false, false, true, true, false, false, false, true, true, false, false, true, false, true, true, true, true, true, true, true, true, true, false, true, true, true, true, true, true, true, false, true, true, false, true, true, false, true, false, false, true, false, true, false, true, false, false, true, false, true, true, true, false, false, true, true, false, false, false]]	[0, []]
+sent.again	[1835513423, "doses:1:3059176:3", 1835513423]	true
+want.people	[1, "results"]	[[1, 1805383764], [2, 1834005692]]
+sql	["INSERT OR REPLACE INTO memberships(user_id, profile_id, role) VALUES(4, 1, 'viewer')"]	null
+want.on	[1835514325, 4, 2, "doses", "sanguity-made-up-0000000000000075"]	true
+sql	["DELETE FROM memberships WHERE user_id=1 AND profile_id=1"]	null
+topic.seen	[4]	false
+topic.renewed	[2]	true
+topic.put	[1835514685, 2, "sanguity-made-up-0000000000000075", null]	null
+sent.look	[1835514685, true, [false, false, true, true, true, false, true, false, false, false, true, true, true, true, true, false, false, true, true, true, true, true, true, true, true, false, true, true, false, false, false, true, true, false, false, true, false, true, true, true, true, true, true, false, true, true, true, false, false, false, false, true, true, true, true, true, false, true, true, true]]	[0, []]
+want.off	[3, 2, "refills_named"]	false
+want.choices	[3]	[{"doses": true, "id": 2, "name": "b", "refills": false, "refills_named": false, "results": false}]
+want.on	[1835514688, 1, 1, "refills", "sanguity-made-up-0000000000000076"]	false
+want.drop_lost	[]	7
+topic.renew	[1835518348, 3, "sanguity-made-up-0000000000000076"]	true
+rows	["notify_topics"]	[[1, ["sealed", "sanguity-made-up-0000000000000073"], 1835413744, 1835413744], [2, ["sealed", "sanguity-made-up-0000000000000075"], 1835514685, null], [3, ["sealed", "sanguity-made-up-0000000000000076"], 1835518348, 1835518348], [4, ["sealed", "sanguity-made-up-0000000000000072"], 1835410141, null]]
+rows	["notify_optins"]	[[1, 4, "refills", 1800018499], [1, 4, "doses", 1805383762], [1, 3, "refills", 1805482054], [1, 3, "results", 1805492025], [1, 4, "refills_named", 1806189307], [4, 4, "results", 1811640501], [4, 3, "results", 1811640861], [1, 3, "doses", 1817006323], [4, 3, "doses", 1817109951], [2, 4, "doses", 1823089093], [2, 2, "refills", 1828636465], [3, 2, "doses", 1828640428], [4, 4, "doses", 1828644691], [2, 1, "results", 1834005692], [2, 4, "refills", 1834009900], [2, 4, "refills_named", 1835403834], [2, 4, "results", 1835413808], [4, 1, "refills", 1835505018]]
+rows	["notify_sent"]	[[118, "refills:4:0000000000000002:2027-01-15:2", 2, 4, "refills", "dropped", 1, 1834705666, 1834013562, null], [119, "refills:1:0000000000000000:2027-01-17:3", 3, 1, "refills", "dropped", 0, 1835414108, 1835413808, null], [122, "refills:3:0000000000000000:2027-01-17:1", 1, 3, "refills", "dropped", 0, 1835404135, 1835310230, null], [123, "refills:2:0000000000000000:2027-01-15:3", 3, 2, "refills", "dropped", 0, 1835418315, 1835414411, null], [124, "refills:2:0000000000000002:2027-01-17:3", 3, 2, "refills", "dropped", 0, 1835418315, 1835413809, null], [126, "refills:1:0000000000000000:2027-01-15:3", 3, 1, "refills", "dropped", 0, 1835414108, 1835413807, null], [127, "refills:1:0000000000000000:2027-01-16:2", 2, 1, "refills", "dropped", 0, 1835414108, 1835413807, null], [128, "doses:4:2027-01-15:20:30:1", 1, 4, "doses", "dropped", 1, 1835504717, 1835418014, null], [129, "doses:1:3059175:1", 1, 1, "doses", "sent", 1, 1835505921, 1835505018, 1835505621], [130, "doses:1:3059176:3", 3, 1, "doses", "dropped", 0, 1835514985, 1835513423, null]]
+want.wants	[1, 4, "refills"]	true
+want.off	[2, 4, "doses"]	true
+want.off	[4, 1, "doses"]	false
+want.on	[1835519249, 3, 1, "doses", "sanguity-made-up-0000000000000077"]	true
+sent.results	[1835519850, 1, 16, [2]]	0
+want.profiles	["doses"]	[1, 2, 3, 4]
+want.count	[]	4
+want.off	[4, 1, "results"]	false
+sent.look	[1835520751, true, [true, false, true, true, false, true, true, true, false, true, false, true, false, true, true, false, true, true, true, true, true, false, true, true, true, true, true, true, true, true, true, false, true, true, false, true, true, false, false, false, true, true, true, true, false, true, true, true, true, true, true, true, false, true, false, true, true, false, false, true]]	[0, []]
+sql	["DELETE FROM memberships WHERE user_id=3 AND profile_id=1"]	null
+sent.look	[1835520751, true, [false, false, true, false, true, false, false, true, true, true, false, false, false, false, true, true, false, false, true, false, false, false, true, true, true, false, false, true, true, false, true, false, false, true, false, true, false, true, true, true, true, false, true, true, false, true, true, false, true, true, true, false, true, true, false, true, true, true, true, false]]	[0, []]
+want.drop_lost	[]	1
+topic.renewed	[1]	true
+want.first	[1, "results"]	2
+want.on	[1835520754, 1, 1, "refills", "sanguity-made-up-0000000000000077"]	true
+want.on	[1835521355, 2, 4, "refills_named", "sanguity-made-up-0000000000000077"]	false
+topic.get	[3]	"sanguity-made-up-0000000000000076"
+want.wants	[1, 1, "results"]	false
+sent.make	[1835521357, "refills:1:0000000000000000:2027-01-17:3", 2, 3, "refills"]	false
+want.choices	[4]	[{"doses": false, "id": 1, "name": "a", "refills": true, "refills_named": false, "results": false}, {"doses": true, "id": 3, "name": "B", "refills": false, "refills_named": false, "results": true}, {"doses": true, "id": 4, "name": "\u00c9a", "refills": false, "refills_named": false, "results": true}]
+want.wants	[2, 3, "refills_named"]	false
+want.choices	[1]	[{"doses": false, "id": 2, "name": "b", "refills": false, "refills_named": false, "results": false}, {"doses": true, "id": 3, "name": "B", "refills": true, "refills_named": false, "results": true}, {"doses": true, "id": 4, "name": "\u00c9a", "refills": true, "refills_named": true, "results": false}]
+sent.made	["doses:4:2027-01-15:20:30:1", 1835418014]	true
+sent.made	["refills:1:0000000000000000:2027-01-17:2", null]	false
+topic.put	[1835526459, 1, "sanguity-made-up-0000000000000077", null]	null
+sent.again	[1835526758, "doses:1:3059176:3", 1835526698]	true
+sent.look	[1835526758, true, [true, true, true, true, false, true, true, true, true, false, true, false, true, true, true, true, true, false, true, true, true, true, false, true, true, false, true, false, false, true, true, true, false, false, false, true, true, true, false, false, true, true, true, false, true, true, true, true, false, true, true, false, true, true, true, false, true, true, true, true]]	[0, []]
+topic.put	[1835526759, 2, "sanguity-made-up-0000000000000078", null]	null
+topic.seen	[4]	false
+sent.look	[1835526759, true, [false, true, false, true, false, false, false, false, true, true, false, true, true, false, false, true, true, false, false, false, false, false, true, true, false, true, false, false, true, true, true, true, true, true, true, true, true, true, true, true, true, false, false, true, true, false, true, true, false, false, true, false, false, true, true, true, false, true, true, true]]	[0, []]
+want.people	[3, "doses"]	[[1, 1817006323], [4, 1817109951]]
+want.drop_lost	[]	1
+rows	["notify_topics"]	[[1, ["sealed", "sanguity-made-up-0000000000000077"], 1835526459, null], [2, ["sealed", "sanguity-made-up-0000000000000078"], 1835526759, null], [3, ["sealed", "sanguity-made-up-0000000000000076"], 1835518348, 1835518348], [4, ["sealed", "sanguity-made-up-0000000000000072"], 1835410141, null]]
+rows	["notify_optins"]	[[1, 4, "refills", 1800018499], [1, 4, "doses", 1805383762], [1, 3, "refills", 1805482054], [1, 3, "results", 1805492025], [1, 4, "refills_named", 1806189307], [4, 4, "results", 1811640501], [4, 3, "results", 1811640861], [1, 3, "doses", 1817006323], [4, 3, "doses", 1817109951], [2, 2, "refills", 1828636465], [3, 2, "doses", 1828640428], [4, 4, "doses", 1828644691], [2, 1, "results", 1834005692], [2, 4, "refills", 1834009900], [2, 4, "refills_named", 1835403834], [2, 4, "results", 1835413808], [4, 1, "refills", 1835505018]]
+rows	["notify_sent"]	[[118, "refills:4:0000000000000002:2027-01-15:2", 2, 4, "refills", "dropped", 1, 1834705666, 1834013562, null], [119, "refills:1:0000000000000000:2027-01-17:3", 3, 1, "refills", "dropped", 0, 1835414108, 1835413808, null], [122, "refills:3:0000000000000000:2027-01-17:1", 1, 3, "refills", "dropped", 0, 1835404135, 1835310230, null], [123, "refills:2:0000000000000000:2027-01-15:3", 3, 2, "refills", "dropped", 0, 1835418315, 1835414411, null], [124, "refills:2:0000000000000002:2027-01-17:3", 3, 2, "refills", "dropped", 0, 1835418315, 1835413809, null], [126, "refills:1:0000000000000000:2027-01-15:3", 3, 1, "refills", "dropped", 0, 1835414108, 1835413807, null], [127, "refills:1:0000000000000000:2027-01-16:2", 2, 1, "refills", "dropped", 0, 1835414108, 1835413807, null], [128, "doses:4:2027-01-15:20:30:1", 1, 4, "doses", "dropped", 1, 1835504717, 1835418014, null], [129, "doses:1:3059175:1", 1, 1, "doses", "sent", 1, 1835505921, 1835505018, 1835505621], [130, "doses:1:3059176:3", 3, 1, "doses", "dropped", 0, 1835527058, 1835526758, null]]
+want.on	[1835530961, 3, 1, "doses", "sanguity-made-up-0000000000000079"]	true
+sent.look	[1835617361, true, [true, true, false, false, true, true, true, true, true, true, false, true, false, true, true, false, true, true, true, false, false, false, true, true, false, true, true, false, true, false, true, true, true, true, true, true, false, false, true, false, false, true, true, false, true, false, true, true, true, true, true, true, true, true, true, false, true, true, true, true]]	[0, []]
+want.choices	[2]	[{"doses": false, "id": 1, "name": "a", "refills": false, "refills_named": false, "results": true}, {"doses": false, "id": 2, "name": "b", "refills": true, "refills_named": false, "results": false}, {"doses": false, "id": 4, "name": "\u00c9a", "refills": true, "refills_named": true, "results": true}]
+sent.look	[1835617363, true, [false, false, true, false, true, true, true, false, true, true, false, true, true, false, true, false, true, true, false, true, false, true, true, false, false, true, true, true, true, true, true, true, false, true, false, true, false, true, true, true, true, true, true, true, false, true, true, true, true, false, false, true, false, true, true, true, false, false, false, true]]	[0, []]
+sent.look	[1835617363, true, [false, true, true, false, true, false, false, false, true, false, false, false, true, true, false, true, false, false, false, true, true, false, true, true, false, false, true, false, true, false, true, true, false, true, true, false, false, true, true, true, true, false, true, true, false, true, false, true, true, true, true, true, true, false, true, false, true, false, true, true]]	[0, []]
+want.drop_lost	[]	1
+want.choices	[4]	[{"doses": false, "id": 1, "name": "a", "refills": true, "refills_named": false, "results": false}, {"doses": true, "id": 3, "name": "B", "refills": false, "refills_named": false, "results": true}, {"doses": true, "id": 4, "name": "\u00c9a", "refills": false, "refills_named": false, "results": true}]
+want.off	[3, 1, "results"]	false
+want.on	[1835620963, 2, 1, "refills_named", "sanguity-made-up-0000000000000079"]	"needs"
+sent.results	[1835620963, 1, 16, [1, 3]]	1
+sent.make	[1835620963, "doses:2:3059368:2", 2, 2, "doses"]	true
+want.on	[1835620963, 4, 1, "refills_named", "sanguity-made-up-0000000000000079"]	true
+want.choices	[1]	[{"doses": false, "id": 2, "name": "b", "refills": false, "refills_named": false, "results": false}, {"doses": true, "id": 3, "name": "B", "refills": true, "refills_named": false, "results": true}, {"doses": true, "id": 4, "name": "\u00c9a", "refills": true, "refills_named": true, "results": false}]
+topic.put	[1835621564, 1, "sanguity-made-up-0000000000000079", null]	null
+want.on	[1835621564, 1, 3, "doses", "sanguity-made-up-0000000000000080"]	false
+sent.made	["doses:4:2027-01-15:20:30:1", 1835418013]	true
+sent.made	["refills:1:0000000000000002:2027-01-17:2", null]	false
+want.profiles	["results"]	[1, 3, 4]
+want.count	[]	4
+sent.look	[1835625165, true, [true, false, true, false, true, true, false, true, true, false, false, false, false, true, true, false, true, false, true, true, true, false, true, true, true, true, true, false, true, true, true, false, true, false, true, true, true, false, true, true, true, true, true, true, true, true, true, true, true, false, false, false, true, false, false, false, false, true, false, true]]	[1, [["results", 2, "a"]]]
+want.off	[3, 1, "results"]	false
+want.choices	[4]	[{"doses": false, "id": 1, "name": "a", "refills": true, "refills_named": true, "results": false}, {"doses": true, "id": 3, "name": "B", "refills": false, "refills_named": false, "results": true}, {"doses": true, "id": 4, "name": "\u00c9a", "refills": false, "refills_named": false, "results": true}]
+want.wants	[1, 1, "doses"]	false
+want.on	[1835629125, 2, 2, "refills_named", "sanguity-made-up-0000000000000080"]	true
+topic.renewed	[2]	false
+topic.put	[1835629126, 4, "sanguity-made-up-0000000000000080", null]	null
+topic.seen	[3]	true
+want.off	[3, 2, "doses"]	true
+want.choices	[4]	[{"doses": false, "id": 1, "name": "a", "refills": true, "refills_named": true, "results": false}, {"doses": true, "id": 3, "name": "B", "refills": false, "refills_named": false, "results": true}, {"doses": true, "id": 4, "name": "\u00c9a", "refills": false, "refills_named": false, "results": true}]
+sent.made	["doses:4:2027-01-15:20:30:1", 1835418015]	false
+sent.made	["doses:3:2027-01-17:20:30:3", null]	false
+want.on	[1835629429, 2, 1, "doses", "sanguity-made-up-0000000000000081"]	true
+sent.look	[1835629489, true, [true, true, false, true, true, false, true, true, true, false, true, true, false, true, false, true, true, true, true, true, true, false, true, false, true, false, true, true, true, true, true, true, true, true, true, false, true, true, true, true, false, false, true, true, true, true, true, true, true, true, false, true, false, true, true, true, false, false, true, false]]	[0, []]
+rows	["notify_topics"]	[[1, ["sealed", "sanguity-made-up-0000000000000079"], 1835621564, null], [2, ["sealed", "sanguity-made-up-0000000000000078"], 1835526759, null], [3, ["sealed", "sanguity-made-up-0000000000000076"], 1835518348, null], [4, ["sealed", "sanguity-made-up-0000000000000080"], 1835629126, null]]
+rows	["notify_optins"]	[[1, 4, "refills", 1800018499], [1, 4, "doses", 1805383762], [1, 3, "refills", 1805482054], [1, 3, "results", 1805492025], [1, 4, "refills_named", 1806189307], [4, 4, "results", 1811640501], [4, 3, "results", 1811640861], [1, 3, "doses", 1817006323], [4, 3, "doses", 1817109951], [2, 2, "refills", 1828636465], [4, 4, "doses", 1828644691], [2, 1, "results", 1834005692], [2, 4, "refills", 1834009900], [2, 4, "refills_named", 1835403834], [2, 4, "results", 1835413808], [4, 1, "refills", 1835505018], [4, 1, "refills_named", 1835620963], [2, 2, "refills_named", 1835629125], [2, 1, "doses", 1835629429]]
+rows	["notify_sent"]	[[118, "refills:4:0000000000000002:2027-01-15:2", 2, 4, "refills", "dropped", 1, 1834705666, 1834013562, null], [119, "refills:1:0000000000000000:2027-01-17:3", 3, 1, "refills", "dropped", 0, 1835414108, 1835413808, null], [122, "refills:3:0000000000000000:2027-01-17:1", 1, 3, "refills", "dropped", 0, 1835404135, 1835310230, null], [123, "refills:2:0000000000000000:2027-01-15:3", 3, 2, "refills", "dropped", 0, 1835418315, 1835414411, null], [124, "refills:2:0000000000000002:2027-01-17:3", 3, 2, "refills", "dropped", 0, 1835418315, 1835413809, null], [126, "refills:1:0000000000000000:2027-01-15:3", 3, 1, "refills", "dropped", 0, 1835414108, 1835413807, null], [127, "refills:1:0000000000000000:2027-01-16:2", 2, 1, "refills", "dropped", 0, 1835414108, 1835413807, null], [128, "doses:4:2027-01-15:20:30:1", 1, 4, "doses", "dropped", 1, 1835504717, 1835418014, null], [129, "doses:1:3059175:1", 1, 1, "doses", "sent", 1, 1835505921, 1835505018, 1835505621], [130, "doses:1:3059176:3", 3, 1, "doses", "dropped", 0, 1835527058, 1835526758, null], [132, "results:16:2", 2, 1, "results", "sent", 1, 1835625465, 1835620963, 1835625165], [133, "doses:2:3059368:2", 2, 2, "doses", "dropped", 0, 1835625465, 1835620963, null]]
+topic.renew	[1835629490, 4, "sanguity-made-up-0000000000000081"]	true
+want.wants	[2, 1, "refills_named"]	false
+want.profiles	["doses"]	[1, 3, 4]
+want.count	[]	3
+want.on	[1835630093, 2, 3, "results", "sanguity-made-up-0000000000000082"]	true
+sent.made	["doses:4:2027-01-15:20:30:1", 1835418013]	true
+sent.made	["refills:4:0000000000000001:2027-01-15:3", null]	false
+want.drop_lost	[]	1
+want.drop_lost	[]	0
+sent.look	[1835634593, true, [false, false, true, false, true, false, false, true, true, true, false, false, false, true, false, true, false, true, false, true, false, true, true, true, true, false, false, false, true, false, false, false, false, true, true, false, true, true, true, false, true, false, false, true, true, true, true, true, false, true, true, false, true, true, false, false, true, false, true, false]]	[0, []]
+sent.look	[1835634594, true, [true, false, false, false, true, true, true, false, true, false, true, false, true, true, false, false, true, false, false, false, false, true, true, true, true, true, false, true, false, true, true, true, true, true, true, false, false, true, true, false, false, false, false, false, true, false, false, true, true, false, true, false, true, true, true, true, false, true, false, true]]	[0, []]
+topic.renew	[1835634594, 3, "sanguity-made-up-0000000000000082"]	true
+want.on	[1835638194, 2, 1, "refills_named", "sanguity-made-up-0000000000000083"]	"needs"
+sent.made	["doses:4:2027-01-15:20:30:1", 1835418013]	true
+sent.made	["doses:1:3059175:1", null]	true
+want.wants	[4, 2, "results"]	false
+sent.make	[1835638494, "refills:1:0000000000000000:2027-01-17:3", 3, 1, "refills"]	false
+want.people	[4, "results"]	[[2, 1835413808], [4, 1811640501]]
+sent.look	[1835642094, true, [true, true, true, true, true, false, true, true, false, true, true, true, false, false, false, true, true, true, true, true, true, true, false, false, true, true, true, true, true, true, false, false, false, true, false, true, false, true, true, true, false, true, false, true, false, true, true, false, true, false, true, false, true, true, false, false, true, false, true, false]]	[0, []]
+want.on	[1835642095, 1, 4, "doses", "sanguity-made-up-0000000000000083"]	false
+topic.put	[1835728495, 2, "sanguity-made-up-0000000000000083", null]	null
+want.people	[1, "results"]	[[2, 1834005692]]
+sql	["UPDATE users SET disabled=0 WHERE id=1"]	null
+topic.renewed	[1]	false
+want.profiles	["results"]	[1, 3, 4]
+want.count	[]	3
+sent.make	[1835728498, "refills:1:0000000000000000:2027-01-17:4", 4, 1, "refills"]	true
+want.on	[1835728498, 1, 1, "refills", "sanguity-made-up-0000000000000084"]	true
+sent.results	[1835728498, 1, 17, [1, 3]]	1
+want.on	[1835728499, 3, 1, "refills_named", "sanguity-made-up-0000000000000084"]	"needs"
+sent.look	[1835728500, true, [false, false, false, false, true, false, true, true, true, true, false, false, false, true, false, false, true, true, false, true, true, true, false, true, true, true, false, true, true, false, false, true, false, false, true, false, true, true, false, true, false, true, true, false, false, true, false, true, false, false, true, true, true, false, false, true, false, true, false, false]]	[0, [["refills_named", 4, "a"], ["results", 2, "a"]]]
+want.on	[1835728500, 1, 1, "refills", "sanguity-made-up-0000000000000084"]	false
+topic.put	[1835728501, 1, "sanguity-made-up-0000000000000084", null]	null
+sent.look	[1835728501, true, [false, true, true, true, true, false, true, true, false, false, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, false, false, true, true, false, true, true, false, true, false, false, true, true, true, true, true, false, true, true, false, true, true, false, false, false, true, true, false, false, false, true, false, true, true, false]]	[0, []]
+rows	["notify_topics"]	[[1, ["sealed", "sanguity-made-up-0000000000000084"], 1835728501, null], [2, ["sealed", "sanguity-made-up-0000000000000083"], 1835728495, null], [3, ["sealed", "sanguity-made-up-0000000000000082"], 1835634594, 1835634594], [4, ["sealed", "sanguity-made-up-0000000000000081"], 1835629490, 1835629490]]
+rows	["notify_optins"]	[[1, 4, "refills", 1800018499], [1, 4, "doses", 1805383762], [1, 3, "refills", 1805482054], [1, 3, "results", 1805492025], [1, 4, "refills_named", 1806189307], [4, 4, "results", 1811640501], [4, 3, "results", 1811640861], [1, 3, "doses", 1817006323], [4, 3, "doses", 1817109951], [2, 2, "refills", 1828636465], [4, 4, "doses", 1828644691], [2, 1, "results", 1834005692], [2, 4, "refills", 1834009900], [2, 4, "refills_named", 1835403834], [2, 4, "results", 1835413808], [4, 1, "refills", 1835505018], [4, 1, "refills_named", 1835620963], [2, 2, "refills_named", 1835629125], [2, 1, "doses", 1835629429], [1, 1, "refills", 1835728498]]
+rows	["notify_sent"]	[[118, "refills:4:0000000000000002:2027-01-15:2", 2, 4, "refills", "dropped", 1, 1834705666, 1834013562, null], [119, "refills:1:0000000000000000:2027-01-17:3", 3, 1, "refills", "dropped", 0, 1835414108, 1835413808, null], [122, "refills:3:0000000000000000:2027-01-17:1", 1, 3, "refills", "dropped", 0, 1835404135, 1835310230, null], [123, "refills:2:0000000000000000:2027-01-15:3", 3, 2, "refills", "dropped", 0, 1835418315, 1835414411, null], [124, "refills:2:0000000000000002:2027-01-17:3", 3, 2, "refills", "dropped", 0, 1835418315, 1835413809, null], [126, "refills:1:0000000000000000:2027-01-15:3", 3, 1, "refills", "dropped", 0, 1835414108, 1835413807, null], [127, "refills:1:0000000000000000:2027-01-16:2", 2, 1, "refills", "dropped", 0, 1835414108, 1835413807, null], [128, "doses:4:2027-01-15:20:30:1", 1, 4, "doses", "dropped", 1, 1835504717, 1835418014, null], [129, "doses:1:3059175:1", 1, 1, "doses", "sent", 1, 1835505921, 1835505018, 1835505621], [130, "doses:1:3059176:3", 3, 1, "doses", "dropped", 0, 1835527058, 1835526758, null], [132, "results:16:2", 2, 1, "results", "sent", 1, 1835625465, 1835620963, 1835625165], [133, "doses:2:3059368:2", 2, 2, "doses", "dropped", 0, 1835625465, 1835620963, null], [135, "refills:1:0000000000000000:2027-01-17:4", 4, 1, "refills", "queued", 1, 1835728560, 1835728498, null], [136, "results:17:2", 2, 1, "results", "queued", 1, 1835728560, 1835728498, null]]
+want.people	[1, "doses"]	[[2, 1835629429]]
+sql	["DELETE FROM memberships WHERE user_id=1 AND profile_id=1"]	null
+sent.make	[1835729101, "doses:2:2027-01-16:08:00:4", 4, 2, "doses"]	true
+want.off	[4, 1, "refills_named"]	true
+sent.make	[1835730302, "refills:2:0000000000000001:2027-01-16:2", 2, 2, "refills"]	true
+want.on	[1835730303, 4, 1, "results", "sanguity-made-up-0000000000000085"]	true
+topic.seen	[3]	true
+sql	["UPDATE users SET disabled=1 WHERE id=2"]	null
+want.on	[1841090704, 3, 2, "doses", "sanguity-made-up-0000000000000085"]	true
+want.on	[1841091304, 2, 1, "doses", "sanguity-made-up-0000000000000085"]	false
+sent.made	["doses:2:2027-01-16:08:00:4", 1835729100]	true
+sent.made	["refills:1:0000000000000000:2027-01-17:4", null]	true
+want.choices	[2]	[{"doses": true, "id": 1, "name": "a", "refills": false, "refills_named": false, "results": true}, {"doses": false, "id": 2, "name": "b", "refills": true, "refills_named": true, "results": false}, {"doses": false, "id": 4, "name": "\u00c9a", "refills": true, "refills_named": true, "results": true}]
+want.choices	[1]	[{"doses": false, "id": 2, "name": "b", "refills": false, "refills_named": false, "results": false}, {"doses": true, "id": 3, "name": "B", "refills": true, "refills_named": false, "results": true}, {"doses": true, "id": 4, "name": "\u00c9a", "refills": true, "refills_named": true, "results": false}]
+want.on	[1841095205, 4, 2, "refills_named", "sanguity-made-up-0000000000000085"]	"needs"
+want.wants	[3, 3, "results"]	false
+want.wants	[4, 1, "refills"]	true
+want.people	[4, "refills"]	[[1, 1800018499]]
+sql	["UPDATE users SET disabled=0 WHERE id=3"]	null
+sent.make	[1841095208, "doses:1:3068492:3", 3, 1, "doses"]	true
+sent.look	[1841095507, true, [true, false, false, false, true, true, true, true, true, true, true, true, true, true, true, true, false, true, false, true, true, true, true, true, true, true, true, true, true, false, true, false, true, false, true, true, false, true, false, false, false, true, false, true, true, true, false, false, false, false, false, false, false, false, false, true, false, false, true, true]]	[0, []]
+sent.made	["doses:1:2027-01-17:20:30:3", 1841095507]	false
+sent.made	["doses:1:2027-01-17:20:30:3", null]	false
+sent.results	[1841095508, 1, 18, [2]]	1
+want.people	[1, "refills"]	[[4, 1835505018]]
+sent.results	[1841700908, 1, 19, []]	1
+want.wants	[4, 1, "refills"]	true
+want.drop_lost	[]	8
+topic.renew	[1841701510, 3, "sanguity-made-up-0000000000000085"]	true
+want.off	[1, 3, "doses"]	true
+topic.renewed	[4]	true
+want.profiles	["refills_named"]	[4]
+want.count	[]	3
+rows	["notify_topics"]	[[1, ["sealed", "sanguity-made-up-0000000000000084"], 1835728501, null], [2, ["sealed", "sanguity-made-up-0000000000000083"], 1835728495, null], [3, ["sealed", "sanguity-made-up-0000000000000085"], 1841701510, 1841701510], [4, ["sealed", "sanguity-made-up-0000000000000081"], 1835629490, 1835629490]]
+rows	["notify_optins"]	[[1, 4, "refills", 1800018499], [1, 4, "doses", 1805383762], [1, 3, "refills", 1805482054], [1, 3, "results", 1805492025], [1, 4, "refills_named", 1806189307], [4, 4, "results", 1811640501], [4, 3, "results", 1811640861], [4, 3, "doses", 1817109951], [4, 4, "doses", 1828644691], [4, 1, "refills", 1835505018], [4, 1, "results", 1835730303], [3, 2, "doses", 1841090704]]
+rows	["notify_sent"]	[[139, "doses:1:3068492:3", 3, 1, "doses", "dropped", 0, 1841095807, 1841095208, null], [140, "results:18:4", 4, 1, "results", "queued", 0, 1841095508, 1841095508, null], [141, "results:19:4", 4, 1, "results", "queued", 0, 1841700908, 1841700908, null]]
+sent.make	[1841702111, "doses:1:3069503:1", 1, 1, "doses"]	true
+want.on	[1841702111, 4, 2, "doses", "sanguity-made-up-0000000000000086"]	true
+want.on	[1841702111, 1, 4, "refills", "sanguity-made-up-0000000000000086"]	false
+sent.make	[1841702112, "results:18:4", 4, 1, "results"]	false
+sent.look	[1841702112, true, [true, false, true, false, true, true, true, true, false, true, true, false, true, true, false, true, true, false, false, true, true, true, false, false, true, true, true, false, true, true, true, true, true, false, false, true, true, true, false, false, true, true, true, true, false, true, true, true, false, false, false, true, true, false, false, true, true, true, false, true]]	[1, [["results", 4, "a"], ["results", 4, "a"]]]
+want.on	[1841702112, 2, 1, "results", "sanguity-made-up-0000000000000086"]	true
+sent.make	[1841702713, "doses:4:2027-01-16:20:30:3", 3, 4, "doses"]	true
+sql	["DELETE FROM memberships WHERE user_id=2 AND profile_id=1"]	null
+want.on	[1841703014, 4, 2, "refills", "sanguity-made-up-0000000000000086"]	true
+sent.make	[1841703015, "results:19:4", 1, 1, "results"]	false
+sent.look	[1841703015, false, []]	[0, []]
+want.off	[1, 1, "results"]	false
+want.on	[1841706616, 1, 1, "refills", "sanguity-made-up-0000000000000086"]	true
+want.wants	[1, 3, "refills"]	true
+sql	["UPDATE users SET disabled=0 WHERE id=1"]	null
+topic.seen	[3]	true
+topic.get	[1]	"sanguity-made-up-0000000000000084"
+want.choices	[2]	[{"doses": false, "id": 2, "name": "b", "refills": false, "refills_named": false, "results": false}, {"doses": false, "id": 4, "name": "\u00c9a", "refills": false, "refills_named": false, "results": false}]
+want.on	[1841711118, 1, 1, "refills_named", "sanguity-made-up-0000000000000086"]	"needs"
+topic.renewed	[1]	false
+topic.renewed	[3]	false
+sent.again	[1841711418, "refills:1:0000000000000002:2027-01-17:2", 1841711418]	false
+want.people	[4, "results"]	[[4, 1811640501]]
+want.on	[1841711419, 3, 1, "refills_named", "sanguity-made-up-0000000000000086"]	"needs"
+want.on	[1841711419, 2, 4, "results", "sanguity-made-up-0000000000000086"]	true
+want.on	[1841715019, 4, 1, "results", "sanguity-made-up-0000000000000086"]	false
+sent.make	[1841715020, "doses:1:3069525:2", 2, 1, "doses"]	true
+want.on	[1841715020, 4, 1, "refills_named", "sanguity-made-up-0000000000000086"]	true
+sent.results	[1841715620, 1, 20, [1]]	1
+want.choices	[2]	[{"doses": false, "id": 2, "name": "b", "refills": false, "refills_named": false, "results": false}, {"doses": false, "id": 4, "name": "\u00c9a", "refills": false, "refills_named": false, "results": true}]
+rows	["notify_topics"]	[[1, ["sealed", "sanguity-made-up-0000000000000084"], 1835728501, null], [2, ["sealed", "sanguity-made-up-0000000000000083"], 1835728495, null], [3, ["sealed", "sanguity-made-up-0000000000000085"], 1841701510, null], [4, ["sealed", "sanguity-made-up-0000000000000081"], 1835629490, 1835629490]]
+rows	["notify_optins"]	[[1, 4, "refills", 1800018499], [1, 4, "doses", 1805383762], [1, 3, "refills", 1805482054], [1, 3, "results", 1805492025], [1, 4, "refills_named", 1806189307], [4, 4, "results", 1811640501], [4, 3, "results", 1811640861], [4, 3, "doses", 1817109951], [4, 4, "doses", 1828644691], [4, 1, "refills", 1835505018], [4, 1, "results", 1835730303], [3, 2, "doses", 1841090704], [4, 2, "doses", 1841702111], [2, 1, "results", 1841702112], [4, 2, "refills", 1841703014], [1, 1, "refills", 1841706616], [2, 4, "results", 1841711419], [4, 1, "refills_named", 1841715020]]
+rows	["notify_sent"]	[[141, "results:19:4", 4, 1, "results", "dropped", 1, 1841702172, 1841700908, null], [142, "doses:1:3069503:1", 1, 1, "doses", "dropped", 0, 1841702412, 1841702111, null], [144, "doses:4:2027-01-16:20:30:3", 3, 4, "doses", "dropped", 0, 1841702713, 1841702713, null], [146, "doses:1:3069525:2", 2, 1, "doses", "queued", 0, 1841715020, 1841715020, null], [147, "results:20:4", 4, 1, "results", "queued", 0, 1841715620, 1841715620, null]]
+sent.make	[1841715621, "doses:4:2027-01-16:20:30:3", 1, 4, "doses"]	false
+want.drop_lost	[]	5
+want.drop_lost	[]	0
+want.on	[1841715682, 3, 1, "results", "sanguity-made-up-0000000000000086"]	true
+topic.put	[1841715683, 3, "sanguity-made-up-0000000000000086", null]	null
+sent.make	[1841715743, "results:19:4", 1, 3, "results"]	false
+want.first	[4, "results"]	4
+want.off	[2, 3, "refills"]	false
+sent.results	[1841715803, 2, 21, [3]]	0
+sent.made	["doses:4:2027-01-16:20:30:3", 1841702714]	false
+sent.made	["refills:4:0000000000000001:2027-01-16:3", null]	false
+topic.put	[1841716103, 3, "sanguity-made-up-0000000000000087", null]	null
+want.off	[4, 1, "results"]	true
+want.on	[1841716104, 3, 1, "results", "sanguity-made-up-0000000000000088"]	false
+sent.results	[1841716105, 1, 21, [1, 3]]	0
+want.choices	[4]	[{"doses": false, "id": 1, "name": "a", "refills": true, "refills_named": true, "results": false}, {"doses": true, "id": 3, "name": "B", "refills": false, "refills_named": false, "results": true}, {"doses": true, "id": 4, "name": "\u00c9a", "refills": false, "refills_named": false, "results": true}]
+sent.make	[1841716105, "doses:1:2027-01-16:20:30:3", 3, 1, "doses"]	true
+want.first	[4, "refills"]	1
+topic.get	[3]	"sanguity-made-up-0000000000000087"
+sent.look	[1841716106, true, [true, true, true, true, true, true, true, false, false, true, true, false, true, false, true, false, true, false, true, true, false, true, false, false, false, true, true, true, false, false, true, false, true, false, true, true, true, false, false, false, false, true, true, true, false, true, true, false, true, false, true, true, true, false, true, true, true, false, true, true]]	[0, []]
+topic.renew	[1841716406, 2, "sanguity-made-up-0000000000000088"]	true
+want.people	[1, "doses"]	[]
+want.off	[3, 4, "doses"]	false
+sql	["UPDATE users SET disabled=0 WHERE id=1"]	null
+sent.make	[1841716766, "refills:1:0000000000000001:2027-01-15:2", 2, 1, "refills"]	true
+sent.made	["doses:1:2027-01-16:20:30:3", 1841716104]	true
+sent.made	["refills:2:0000000000000002:2027-01-17:4", null]	false
+sent.make	[1841716826, "doses:2:2027-01-16:08:00:2", 2, 2, "doses"]	true
+want.on	[1841716826, 1, 3, "doses", "sanguity-made-up-0000000000000089"]	true
+sent.make	[1841803226, "doses:1:2027-01-16:20:30:3", 3, 1, "doses"]	false
+want.on	[1841803227, 1, 2, "doses", "sanguity-made-up-0000000000000089"]	true
+want.choices	[3]	[{"doses": true, "id": 2, "name": "b", "refills": false, "refills_named": false, "results": false}]
+rows	["notify_topics"]	[[1, ["sealed", "sanguity-made-up-0000000000000084"], 1835728501, null], [2, ["sealed", "sanguity-made-up-0000000000000088"], 1841716406, 1841716406], [3, ["sealed", "sanguity-made-up-0000000000000087"], 1841716103, null], [4, ["sealed", "sanguity-made-up-0000000000000081"], 1835629490, 1835629490]]
+rows	["notify_optins"]	[[1, 4, "refills", 1800018499], [1, 4, "doses", 1805383762], [1, 3, "refills", 1805482054], [1, 3, "results", 1805492025], [1, 4, "refills_named", 1806189307], [4, 4, "results", 1811640501], [4, 3, "results", 1811640861], [4, 3, "doses", 1817109951], [4, 4, "doses", 1828644691], [4, 1, "refills", 1835505018], [3, 2, "doses", 1841090704], [4, 1, "refills_named", 1841715020], [3, 1, "results", 1841715682], [1, 3, "doses", 1841716826], [1, 2, "doses", 1841803227]]
+rows	["notify_sent"]	[[141, "results:19:4", 4, 1, "results", "dropped", 1, 1841702172, 1841700908, null], [142, "doses:1:3069503:1", 1, 1, "doses", "dropped", 0, 1841702412, 1841702111, null], [144, "doses:4:2027-01-16:20:30:3", 3, 4, "doses", "dropped", 0, 1841702713, 1841702713, null], [146, "doses:1:3069525:2", 2, 1, "doses", "dropped", 0, 1841716406, 1841715020, null], [147, "results:20:4", 4, 1, "results", "dropped", 0, 1841716406, 1841715620, null], [150, "doses:1:2027-01-16:20:30:3", 3, 1, "doses", "dropped", 0, 1841716406, 1841716105, null], [151, "refills:1:0000000000000001:2027-01-15:2", 2, 1, "refills", "queued", 0, 1841716766, 1841716766, null], [152, "doses:2:2027-01-16:08:00:2", 2, 2, "doses", "queued", 0, 1841716826, 1841716826, null]]
+topic.put	[1841803526, 1, "sanguity-made-up-0000000000000089", null]	null
+sql	["UPDATE users SET disabled=0 WHERE id=3"]	null
+topic.put	[1841803586, 4, "sanguity-made-up-0000000000000090", null]	null
+sent.make	[1841803586, "doses:1:3069672:1", 1, 1, "doses"]	true
+want.drop_lost	[]	1
+sent.make	[1841803588, "results:20:4", 1, 4, "results"]	false
+sent.make	[1841804188, "doses:1:3069673:4", 4, 1, "doses"]	true
+topic.renew	[1841804189, 1, "sanguity-made-up-0000000000000091"]	true
+want.on	[1841890589, 4, 2, "doses", "sanguity-made-up-0000000000000092"]	true
+want.on	[1841890589, 2, 4, "doses", "sanguity-made-up-0000000000000092"]	true
+sent.make	[1841890590, "doses:1:3069672:1", 1, 1, "doses"]	false
+want.wants	[4, 1, "results"]	false
+sent.look	[1841890651, true, [false, true, false, true, true, true, false, true, true, false, true, false, true, true, true, true, true, true, false, false, true, true, false, true, true, true, false, true, false, true, true, false, true, true, false, true, false, false, false, false, true, true, true, true, true, true, true, true, false, true, false, true, false, true, false, true, false, true, true, true]]	[0, []]
+topic.renew	[1841890651, 2, "sanguity-made-up-0000000000000092"]	true
+topic.renewed	[1]	true
+want.first	[1, "refills"]	4
+topic.renewed	[2]	true
+topic.put	[1841890654, 1, "sanguity-made-up-0000000000000093", null]	null
+sent.make	[1841890655, "doses:1:3069525:2", 2, 3, "doses"]	false
+sent.results	[1841890656, 1, 22, []]	0
+sent.make	[1841894256, "doses:1:2027-01-15:08:00:2", 2, 1, "doses"]	true
+sent.results	[1841894256, 3, 23, [3]]	2
+topic.put	[1841894256, 2, "sanguity-made-up-0000000000000094", null]	null
+topic.seen	[4]	false
+want.people	[4, "refills"]	[[1, 1800018499]]
+want.choices	[4]	[{"doses": false, "id": 1, "name": "a", "refills": true, "refills_named": true, "results": false}, {"doses": true, "id": 3, "name": "B", "refills": false, "refills_named": false, "results": true}, {"doses": true, "id": 4, "name": "\u00c9a", "refills": false, "refills_named": false, "results": true}]
+want.on	[1841897857, 3, 4, "refills", "sanguity-made-up-0000000000000095"]	true
+sent.make	[1847254657, "results:23:1", 2, 1, "results"]	false
+want.off	[3, 1, "results"]	false
+sent.made	["doses:1:2027-01-15:08:00:2", 1841894257]	false
+sent.made	["doses:1:2027-01-15:08:00:2", null]	true
+rows	["notify_topics"]	[[1, ["sealed", "sanguity-made-up-0000000000000093"], 1841890654, null], [2, ["sealed", "sanguity-made-up-0000000000000094"], 1841894256, null], [3, ["sealed", "sanguity-made-up-0000000000000087"], 1841716103, null], [4, ["sealed", "sanguity-made-up-0000000000000090"], 1841803586, null]]
+rows	["notify_optins"]	[[1, 4, "refills", 1800018499], [1, 4, "doses", 1805383762], [1, 3, "refills", 1805482054], [1, 3, "results", 1805492025], [1, 4, "refills_named", 1806189307], [4, 4, "results", 1811640501], [4, 3, "results", 1811640861], [4, 3, "doses", 1817109951], [4, 4, "doses", 1828644691], [4, 1, "refills", 1835505018], [3, 2, "doses", 1841090704], [4, 1, "refills_named", 1841715020], [1, 3, "doses", 1841716826], [1, 2, "doses", 1841803227], [4, 2, "doses", 1841890589], [2, 4, "doses", 1841890589], [3, 4, "refills", 1841897857]]
+rows	["notify_sent"]	[[141, "results:19:4", 4, 1, "results", "dropped", 1, 1841702172, 1841700908, null], [142, "doses:1:3069503:1", 1, 1, "doses", "dropped", 0, 1841702412, 1841702111, null], [144, "doses:4:2027-01-16:20:30:3", 3, 4, "doses", "dropped", 0, 1841702713, 1841702713, null], [146, "doses:1:3069525:2", 2, 1, "doses", "dropped", 0, 1841716406, 1841715020, null], [147, "results:20:4", 4, 1, "results", "dropped", 0, 1841716406, 1841715620, null], [150, "doses:1:2027-01-16:20:30:3", 3, 1, "doses", "dropped", 0, 1841716406, 1841716105, null], [151, "refills:1:0000000000000001:2027-01-15:2", 2, 1, "refills", "dropped", 0, 1841890951, 1841716766, null], [152, "doses:2:2027-01-16:08:00:2", 2, 2, "doses", "dropped", 0, 1841890951, 1841716826, null], [154, "doses:1:3069672:1", 1, 1, "doses", "dropped", 0, 1841890951, 1841803586, null], [156, "doses:1:3069673:4", 4, 1, "doses", "dropped", 0, 1841890951, 1841804188, null], [159, "doses:1:2027-01-15:08:00:2", 2, 1, "doses", "queued", 0, 1841894256, 1841894256, null], [160, "results:23:1", 1, 3, "results", "queued", 0, 1841894256, 1841894256, null], [161, "results:23:4", 4, 3, "results", "queued", 0, 1841894256, 1841894256, null]]
+want.on	[1847255259, 1, 1, "refills_named", "sanguity-made-up-0000000000000095"]	"needs"
+sent.look	[1847255260, true, [true, true, false, true, true, true, true, true, true, false, true, true, true, true, true, true, true, false, true, false, true, true, true, true, false, false, true, true, false, false, true, true, true, true, false, true, false, false, false, false, true, true, true, false, true, false, true, false, true, true, true, true, true, false, true, true, false, false, true, false]]	[2, [["results", 1, "B"], ["results", 4, "B"]]]
+topic.count	[]	4
+topic.all_new	[1847258860, ["sanguity-made-up-0000000000000095", "sanguity-made-up-0000000000000096", "sanguity-made-up-0000000000000097", "sanguity-made-up-0000000000000098"]]	null
+sent.again	[1847259460, "doses:4:2027-01-16:08:00:1", 1847259460]	false
+sent.make	[1847259461, "doses:1:2027-01-17:20:30:1", 1, 1, "doses"]	true
+want.choices	[2]	[{"doses": false, "id": 2, "name": "b", "refills": false, "refills_named": false, "results": false}, {"doses": true, "id": 4, "name": "\u00c9a", "refills": false, "refills_named": false, "results": false}]
+sql	["UPDATE users SET disabled=0 WHERE id=3"]	null
+want.on	[1847260061, 3, 1, "refills_named", "sanguity-made-up-0000000000000099"]	"needs"
+topic.get	[2]	"sanguity-made-up-0000000000000096"
+sent.make	[1847260961, "doses:1:2027-01-15:08:00:3", 3, 1, "doses"]	true
+sent.results	[1847260962, 3, 23, [1, 3]]	1
+sent.results	[1847261563, 4, 23, [2]]	0
+want.profiles	["results"]	[3, 4]
+want.count	[]	4
+want.drop_lost	[]	3
+sent.results	[1847261862, 2, 24, [1]]	0
+want.on	[1847261863, 2, 4, "doses", "sanguity-made-up-0000000000000099"]	true
+sql	["UPDATE users SET disabled=0 WHERE id=3"]	null
+sent.look	[1847261863, true, [true, true, false, false, true, false, true, true, false, false, true, false, false, true, true, true, true, false, false, true, true, true, true, true, false, true, false, true, true, false, true, true, true, false, true, false, false, true, true, true, true, true, false, true, false, true, true, false, false, true, false, true, true, false, false, true, true, false, true, false]]	[1, [["results", 4, "B"]]]
+want.drop_lost	[]	1
+sent.make	[1847261863, "doses:1:3078769:1", 1, 1, "doses"]	true
+want.off	[3, 3, "results"]	false
+want.on	[1847262762, 1, 3, "refills_named", "sanguity-made-up-0000000000000099"]	true
+want.people	[1, "refills_named"]	[[4, 1841715020]]
+sent.look	[1847262763, true, [true, false, false, false, true, true, true, true, false, true, true, false, true, false, true, true, true, true, true, false, false, true, true, true, false, true, true, true, true, true, true, false, false, true, false, false, true, false, true, true, false, true, false, true, false, true, true, true, true, false, false, true, true, false, true, true, false, true, false, false]]	[0, []]
+sql	["UPDATE users SET disabled=0 WHERE id=2"]	null
+want.choices	[3]	[{"doses": true, "id": 2, "name": "b", "refills": false, "refills_named": false, "results": false}]
+want.on	[1847262766, 3, 4, "results", "sanguity-made-up-0000000000000099"]	true
+sent.make	[1847262767, "doses:4:3078771:2", 2, 4, "doses"]	true
+want.on	[1847262767, 2, 3, "refills_named", "sanguity-made-up-0000000000000099"]	"needs"
+sent.make	[1847262768, "doses:4:2027-01-15:08:00:2", 2, 4, "doses"]	true
+rows	["notify_topics"]	[[1, ["sealed", "sanguity-made-up-0000000000000095"], 1847258860, 1847258860], [2, ["sealed", "sanguity-made-up-0000000000000096"], 1847258860, 1847258860], [3, ["sealed", "sanguity-made-up-0000000000000097"], 1847258860, 1847258860], [4, ["sealed", "sanguity-made-up-0000000000000098"], 1847258860, 1847258860]]
+rows	["notify_optins"]	[[1, 4, "refills", 1800018499], [1, 4, "doses", 1805383762], [1, 3, "refills", 1805482054], [1, 3, "results", 1805492025], [1, 4, "refills_named", 1806189307], [4, 4, "results", 1811640501], [4, 3, "results", 1811640861], [4, 3, "doses", 1817109951], [4, 4, "doses", 1828644691], [4, 1, "refills", 1835505018], [3, 2, "doses", 1841090704], [4, 1, "refills_named", 1841715020], [1, 3, "doses", 1841716826], [1, 2, "doses", 1841803227], [1, 3, "refills_named", 1847262762], [3, 4, "results", 1847262766]]
+rows	["notify_sent"]	[[163, "doses:1:2027-01-17:20:30:1", 1, 1, "doses", "dropped", 0, 1847262163, 1847259461, null], [164, "doses:1:2027-01-15:08:00:3", 3, 1, "doses", "dropped", 0, 1847262163, 1847260961, null], [165, "results:23:4", 4, 3, "results", "sent", 1, 1847262163, 1847260962, 1847261863], [167, "doses:1:3078769:1", 1, 1, "doses", "dropped", 0, 1847263063, 1847261863, null], [168, "doses:4:3078771:2", 2, 4, "doses", "queued", 0, 1847262767, 1847262767, null], [169, "doses:4:2027-01-15:08:00:2", 2, 4, "doses", "queued", 0, 1847262768, 1847262768, null]]
+want.on	[1847262769, 4, 4, "refills_named", "sanguity-made-up-0000000000000099"]	"needs"
+topic.get	[4]	"sanguity-made-up-0000000000000098"
+want.on	[1847262769, 2, 3, "doses", "sanguity-made-up-0000000000000099"]	true
+want.on	[1847262770, 2, 1, "refills", "sanguity-made-up-0000000000000099"]	true
+want.on	[1847262770, 2, 1, "results", "sanguity-made-up-0000000000000099"]	true
+sent.make	[1847263371, "results:23:4", 4, 1, "results"]	false
+want.off	[2, 1, "results"]	true
+want.profiles	["results"]	[3, 4]
+want.count	[]	4
+sent.look	[1847263432, true, [true, false, false, true, true, false, false, true, true, true, true, false, false, true, true, true, true, true, true, true, false, true, true, false, true, true, true, true, true, true, true, false, false, false, false, true, false, false, false, true, true, false, true, true, true, true, true, true, true, false, false, true, false, true, false, true, true, true, true, true]]	[0, []]
+want.profiles	["refills_named"]	[1, 3, 4]
+want.count	[]	4
+want.people	[2, "refills"]	[]
+want.on	[1847264332, 4, 4, "refills_named", "sanguity-made-up-0000000000000099"]	"needs"
+sent.look	[1847264333, true, [false, true, false, false, true, true, true, true, false, true, true, true, true, false, true, true, false, true, true, false, false, true, true, true, true, true, true, true, false, false, false, false, true, false, true, true, true, true, false, true, true, true, false, false, false, false, true, true, true, false, false, true, true, false, true, true, true, true, false, false]]	[0, []]
+want.on	[1847264334, 4, 3, "doses", "sanguity-made-up-0000000000000099"]	false
+want.choices	[4]	[{"doses": false, "id": 1, "name": "a", "refills": true, "refills_named": true, "results": false}, {"doses": true, "id": 3, "name": "B", "refills": false, "refills_named": false, "results": true}, {"doses": true, "id": 4, "name": "\u00c9a", "refills": false, "refills_named": false, "results": true}]
+topic.get	[2]	"sanguity-made-up-0000000000000096"
+topic.count	[]	4
+topic.all_new	[1847264335, ["sanguity-made-up-0000000000000099", "sanguity-made-up-0000000000000100", "sanguity-made-up-0000000000000101", "sanguity-made-up-0000000000000102"]]	null
+want.on	[1847264335, 4, 1, "results", "sanguity-made-up-0000000000000103"]	true
+want.people	[3, "results"]	[[1, 1805492025], [4, 1811640861]]
+sent.made	["doses:4:2027-01-15:08:00:2", 1847262767]	true
+sent.made	["doses:1:3078773:4", null]	false
+sent.again	[1847264936, "doses:4:3078771:2", 1847264936]	true
+want.on	[1847264936, 3, 3, "doses", "sanguity-made-up-0000000000000103"]	true
+want.on	[1847264936, 4, 3, "refills_named", "sanguity-made-up-0000000000000103"]	"needs"
+sent.look	[1847265537, true, [true, false, true, true, true, true, false, false, false, true, true, false, false, true, true, true, true, false, true, false, false, false, false, true, true, true, false, false, true, false, false, true, true, true, true, true, true, true, true, false, false, true, true, true, true, true, true, false, true, false, false, true, false, false, false, true, false, false, true, true]]	[0, []]
+sent.make	[1847265537, "doses:4:2027-01-17:20:30:2", 2, 4, "doses"]	true
+topic.get	[4]	"sanguity-made-up-0000000000000102"
+want.on	[1847265837, 2, 1, "refills_named", "sanguity-made-up-0000000000000103"]	"needs"
+sent.made	["doses:4:2027-01-17:20:30:2", 1847265536]	true
+sent.made	["doses:1:3078769:1", null]	true
+want.wants	[2, 1, "results"]	false
+want.on	[1847269797, 2, 2, "doses", "sanguity-made-up-0000000000000103"]	true
+rows	["notify_topics"]	[[1, ["sealed", "sanguity-made-up-0000000000000099"], 1847264335, 1847264335], [2, ["sealed", "sanguity-made-up-0000000000000100"], 1847264335, 1847264335], [3, ["sealed", "sanguity-made-up-0000000000000101"], 1847264335, 1847264335], [4, ["sealed", "sanguity-made-up-0000000000000102"], 1847264335, 1847264335]]
+rows	["notify_optins"]	[[1, 4, "refills", 1800018499], [1, 4, "doses", 1805383762], [1, 3, "refills", 1805482054], [1, 3, "results", 1805492025], [1, 4, "refills_named", 1806189307], [4, 4, "results", 1811640501], [4, 3, "results", 1811640861], [4, 3, "doses", 1817109951], [4, 4, "doses", 1828644691], [4, 1, "refills", 1835505018], [3, 2, "doses", 1841090704], [4, 1, "refills_named", 1841715020], [1, 3, "doses", 1841716826], [1, 2, "doses", 1841803227], [1, 3, "refills_named", 1847262762], [3, 4, "results", 1847262766], [2, 3, "doses", 1847262769], [2, 1, "refills", 1847262770], [4, 1, "results", 1847264335], [3, 3, "doses", 1847264936], [2, 2, "doses", 1847269797]]
+rows	["notify_sent"]	[[163, "doses:1:2027-01-17:20:30:1", 1, 1, "doses", "dropped", 0, 1847262163, 1847259461, null], [164, "doses:1:2027-01-15:08:00:3", 3, 1, "doses", "dropped", 0, 1847262163, 1847260961, null], [165, "results:23:4", 4, 3, "results", "sent", 1, 1847262163, 1847260962, 1847261863], [167, "doses:1:3078769:1", 1, 1, "doses", "dropped", 0, 1847263063, 1847261863, null], [168, "doses:4:3078771:2", 2, 4, "doses", "dropped", 0, 1847265837, 1847264936, null], [169, "doses:4:2027-01-15:08:00:2", 2, 4, "doses", "dropped", 0, 1847263732, 1847262768, null], [171, "doses:4:2027-01-17:20:30:2", 2, 4, "doses", "queued", 0, 1847265537, 1847265537, null]]
+topic.renew	[1847269798, 3, "sanguity-made-up-0000000000000103"]	true
+topic.renewed	[4]	true
+want.on	[1847269798, 2, 1, "refills", "sanguity-made-up-0000000000000104"]	false
+sent.look	[1847270097, true, [false, false, false, false, true, true, true, true, true, true, false, false, false, false, true, true, false, true, true, true, true, true, true, true, false, true, true, false, false, true, true, true, true, false, false, true, false, false, true, true, false, true, false, false, true, false, false, false, true, true, false, true, false, true, false, true, true, true, true, true]]	[0, []]
+want.off	[4, 1, "refills"]	true
+want.on	[1847270398, 3, 1, "refills_named", "sanguity-made-up-0000000000000104"]	"needs"
+sent.results	[1847270398, 1, 25, [1, 3]]	1
+want.wants	[3, 1, "refills"]	false
+sent.look	[1847270400, true, [true, true, true, false, false, true, false, false, true, true, true, false, false, true, false, false, false, false, false, true, true, true, true, true, true, false, true, false, true, true, true, true, false, false, true, false, true, true, false, true, true, true, false, true, false, false, true, false, false, false, true, true, true, true, true, true, true, true, false, false]]	[1, [["results", 4, "a"]]]
+want.off	[1, 1, "doses"]	false
+want.wants	[4, 4, "refills"]	false
+topic.seen	[1]	true
+topic.count	[]	4
+topic.all_new	[1847270402, ["sanguity-made-up-0000000000000104", "sanguity-made-up-0000000000000105", "sanguity-made-up-0000000000000106", "sanguity-made-up-0000000000000107"]]	null
+want.people	[1, "results"]	[[4, 1847264335]]
+want.on	[1847270462, 4, 4, "refills_named", "sanguity-made-up-0000000000000108"]	"needs"
+sent.make	[1847270463, "doses:4:2027-01-17:20:30:2", 4, 4, "doses"]	false
+want.people	[1, "refills"]	[]
+topic.seen	[3]	true
+sent.make	[1847271066, "doses:3:2027-01-17:08:00:2", 2, 3, "doses"]	true
+want.on	[1847271366, 2, 3, "refills", "sanguity-made-up-0000000000000108"]	true
+want.on	[1847271366, 4, 1, "refills", "sanguity-made-up-0000000000000108"]	true
+want.on	[1847271366, 3, 1, "refills_named", "sanguity-made-up-0000000000000108"]	"needs"
+want.on	[1847271367, 3, 1, "refills_named", "sanguity-made-up-0000000000000108"]	"needs"
+want.choices	[2]	[{"doses": true, "id": 2, "name": "b", "refills": false, "refills_named": false, "results": false}, {"doses": false, "id": 4, "name": "\u00c9a", "refills": false, "refills_named": false, "results": false}]
+want.wants	[1, 1, "doses"]	false
+topic.put	[1847358367, 1, "sanguity-made-up-0000000000000108", null]	null
+want.on	[1847358368, 2, 1, "doses", "sanguity-made-up-0000000000000109"]	true
+want.on	[1847358368, 4, 2, "refills_named", "sanguity-made-up-0000000000000109"]	"needs"
+sent.results	[1847358368, 4, 26, [1, 3]]	1
+want.on	[1847358368, 1, 1, "refills", "sanguity-made-up-0000000000000109"]	true
+rows	["notify_topics"]	[[1, ["sealed", "sanguity-made-up-0000000000000108"], 1847358367, null], [2, ["sealed", "sanguity-made-up-0000000000000105"], 1847270402, 1847270402], [3, ["sealed", "sanguity-made-up-0000000000000106"], 1847270402, null], [4, ["sealed", "sanguity-made-up-0000000000000107"], 1847270402, 1847270402]]
+rows	["notify_optins"]	[[1, 4, "refills", 1800018499], [1, 4, "doses", 1805383762], [1, 3, "refills", 1805482054], [1, 3, "results", 1805492025], [1, 4, "refills_named", 1806189307], [4, 4, "results", 1811640501], [4, 3, "results", 1811640861], [4, 3, "doses", 1817109951], [4, 4, "doses", 1828644691], [3, 2, "doses", 1841090704], [1, 3, "doses", 1841716826], [1, 2, "doses", 1841803227], [1, 3, "refills_named", 1847262762], [3, 4, "results", 1847262766], [2, 3, "doses", 1847262769], [2, 1, "refills", 1847262770], [4, 1, "results", 1847264335], [3, 3, "doses", 1847264936], [2, 2, "doses", 1847269797], [2, 3, "refills", 1847271366], [4, 1, "refills", 1847271366], [2, 1, "doses", 1847358368], [1, 1, "refills", 1847358368]]
+rows	["notify_sent"]	[[163, "doses:1:2027-01-17:20:30:1", 1, 1, "doses", "dropped", 0, 1847262163, 1847259461, null], [164, "doses:1:2027-01-15:08:00:3", 3, 1, "doses", "dropped", 0, 1847262163, 1847260961, null], [165, "results:23:4", 4, 3, "results", "sent", 1, 1847262163, 1847260962, 1847261863], [167, "doses:1:3078769:1", 1, 1, "doses", "dropped", 0, 1847263063, 1847261863, null], [168, "doses:4:3078771:2", 2, 4, "doses", "dropped", 0, 1847265837, 1847264936, null], [169, "doses:4:2027-01-15:08:00:2", 2, 4, "doses", "dropped", 0, 1847263732, 1847262768, null], [171, "doses:4:2027-01-17:20:30:2", 2, 4, "doses", "dropped", 0, 1847270397, 1847265537, null], [172, "results:25:4", 4, 1, "results", "sent", 1, 1847270700, 1847270398, 1847270400], [174, "doses:3:2027-01-17:08:00:2", 2, 3, "doses", "queued", 0, 1847271066, 1847271066, null], [175, "results:26:4", 4, 4, "results", "queued", 0, 1847358368, 1847358368, null]]
+rows	["notify_topics"]	[[1, ["sealed", "sanguity-made-up-0000000000000108"], 1847358367, null], [2, ["sealed", "sanguity-made-up-0000000000000105"], 1847270402, 1847270402], [3, ["sealed", "sanguity-made-up-0000000000000106"], 1847270402, null], [4, ["sealed", "sanguity-made-up-0000000000000107"], 1847270402, 1847270402]]
+rows	["notify_optins"]	[[1, 4, "refills", 1800018499], [1, 4, "doses", 1805383762], [1, 3, "refills", 1805482054], [1, 3, "results", 1805492025], [1, 4, "refills_named", 1806189307], [4, 4, "results", 1811640501], [4, 3, "results", 1811640861], [4, 3, "doses", 1817109951], [4, 4, "doses", 1828644691], [3, 2, "doses", 1841090704], [1, 3, "doses", 1841716826], [1, 2, "doses", 1841803227], [1, 3, "refills_named", 1847262762], [3, 4, "results", 1847262766], [2, 3, "doses", 1847262769], [2, 1, "refills", 1847262770], [4, 1, "results", 1847264335], [3, 3, "doses", 1847264936], [2, 2, "doses", 1847269797], [2, 3, "refills", 1847271366], [4, 1, "refills", 1847271366], [2, 1, "doses", 1847358368], [1, 1, "refills", 1847358368]]
+rows	["notify_sent"]	[[163, "doses:1:2027-01-17:20:30:1", 1, 1, "doses", "dropped", 0, 1847262163, 1847259461, null], [164, "doses:1:2027-01-15:08:00:3", 3, 1, "doses", "dropped", 0, 1847262163, 1847260961, null], [165, "results:23:4", 4, 3, "results", "sent", 1, 1847262163, 1847260962, 1847261863], [167, "doses:1:3078769:1", 1, 1, "doses", "dropped", 0, 1847263063, 1847261863, null], [168, "doses:4:3078771:2", 2, 4, "doses", "dropped", 0, 1847265837, 1847264936, null], [169, "doses:4:2027-01-15:08:00:2", 2, 4, "doses", "dropped", 0, 1847263732, 1847262768, null], [171, "doses:4:2027-01-17:20:30:2", 2, 4, "doses", "dropped", 0, 1847270397, 1847265537, null], [172, "results:25:4", 4, 1, "results", "sent", 1, 1847270700, 1847270398, 1847270400], [174, "doses:3:2027-01-17:08:00:2", 2, 3, "doses", "queued", 0, 1847271066, 1847271066, null], [175, "results:26:4", 4, 4, "results", "queued", 0, 1847358368, 1847358368, null]]
