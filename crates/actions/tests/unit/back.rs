@@ -6,7 +6,7 @@ use pycompat::zone::Zone;
 use store::activity::System;
 use store::rows::{ProfileId, UserId};
 
-use super::{Back, Counts, IdKind, Ids};
+use super::{Back, Counts, IdKind, Ids, Photo};
 use crate::call::{By, Call};
 use crate::common::desk::{scratch, server};
 use crate::common::rows::write;
@@ -93,7 +93,7 @@ fn a_part_writes_its_files_for_the_write_it_is_in() -> Result<(), Box<dyn std::e
         now: DateTime::parse("2026-11-15T12:00:00+00:00").ok_or("a time")?,
         zone: &zone,
     };
-    let photo = |_: &str| None;
+    let photo = |_: &str| Photo::Missing;
     write(&d, |w| {
         let mut files = Written::of(w);
         let back = Back::new(&d, ProfileId(1), &call, &photo, &mut files, None, None);

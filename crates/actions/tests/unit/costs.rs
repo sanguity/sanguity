@@ -16,7 +16,7 @@ use crate::call::{By, Call};
 use crate::common::{Made, desk, held};
 use crate::desk::Desk;
 use crate::done::{ActionError, Said};
-use crate::imports::back::{Back, IdKind};
+use crate::imports::back::{Back, IdKind, Photo};
 use crate::uploads::Written;
 
 const P: ProfileId = ProfileId(1);
@@ -165,9 +165,17 @@ fn load(
 ) -> Result<Object, ActionError> {
     let zone = Zone::utc();
     let call = call(&zone);
-    let photo = |name: &str| {
-        let data = said(field(photos, name))?;
-        vault::base::decode_strict(data.as_bytes())
+    // a picture by its bytes, and one a reader refused by why
+    let photo = |name: &str| match field(photos, name) {
+        Value::Str(data) => match vault::base::decode_strict(data.as_bytes()) {
+            Some(data) => Photo::Picture(data),
+            None => Photo::Missing,
+        },
+        refused @ Value::Object(_) => {
+            let why = said(field(refused, "refused")).unwrap_or_default();
+            Photo::Refused(why.to_owned())
+        }
+        _ => Photo::Missing,
     };
     let run = |w: &Write<'_>| {
         let said = marks::check_back(items(field(field(data, "corrections"), "marks")))?;
@@ -409,6 +417,34 @@ fn a_photo_of_an_export_is_held_to_the_server_s_size() -> Made<()> {
     assert_eq!(tables(&desk)?.1, 0);
     load(&desk, &data, &photos, |_| Ok(()))?;
     assert_eq!(tables(&desk)?.1, 1);
+    Ok(())
+}
+
+/// A photo whose reader refused it is left out and counted as one that is missing is, and its card is kept without it
+#[test]
+fn a_photo_that_was_refused_is_left_out_of_its_card() -> Made<()> {
+    let desk = profile("costs-back-refused", &empty()?)?;
+    let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
+    let photos = format!(r#"{{"one": "{png}", "two": {{"refused": "can't be kept: made up"}}}}"#);
+    let data = r#"{"insurance": [{"name": "First", "front": "one", "back": "two"}, {"name": "Second", "front": "none"}]}"#;
+    let counted = load(&desk, &held::parsed(data)?, &held::parsed(&photos)?, |_| {
+        Ok(())
+    })?;
+    for (part, n) in [("insurance", 2), ("photos", 1), ("photos_missing", 2)] {
+        assert_eq!(counted.get(part), Some(&int(n)), "{part}");
+    }
+    let (held, files) = tables(&desk)?;
+    let cards = held.get("insurance_plans").map(items).ok_or("the cards")?;
+    let sides = |card: &Value| {
+        let card = items(card);
+        let sides = card.get(8..).unwrap_or_default().iter();
+        sides.map(|side| *side != Value::Null).collect::<Vec<_>>()
+    };
+    let kept: Vec<_> = cards.iter().map(sides).collect();
+    assert_eq!(
+        (kept, files),
+        (vec![vec![true, false], vec![false, false]], 1)
+    );
     Ok(())
 }
 

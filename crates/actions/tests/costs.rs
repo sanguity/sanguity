@@ -793,6 +793,69 @@ fn an_appeal_s_earlier_one_of_another_claim_is_refused() -> Made<()> {
     Ok(())
 }
 
+/// Whose choice an appeal's words are, kept as it once was, is put in the list that took its place, and what it was kept
+/// in goes: each as 0.4.2 leaves it
+#[test]
+fn a_choice_kept_the_old_way_is_kept_the_new_way() -> Made<()> {
+    let old = |by: Option<(i64, &str)>| {
+        let mut old = vec![("show", Value::Bool(true))];
+        if let Some((id, name)) = by {
+            old.extend([("show_by", int(id)), ("show_name", text(name))]);
+        }
+        old
+    };
+    let (editor, viewer, owner) = ((2, "editor"), (3, "viewer"), (1, "owner"));
+    type Who = (i64, &'static str);
+    // whose it was, who chooses what, and whose it is then; none for a body that stays as it was
+    type Chosen<'a> = (Option<Who>, i64, bool, Option<&'a [Who]>);
+    let all: &[Chosen<'_>] = &[
+        (Some(editor), 2, true, Some(&[editor])),
+        (Some(editor), 2, false, None),
+        (Some(editor), 1, true, Some(&[editor, owner])),
+        (Some(viewer), 2, true, Some(&[viewer, editor])),
+        (Some(viewer), 2, false, Some(&[viewer])),
+        (None, 2, true, Some(&[editor])),
+        (None, 2, false, None),
+    ];
+    for &(was, by, show, is) in all {
+        let world = here("costs-old-choice", Edition::Server)?;
+        let d = &world.desk;
+        appeals::add(d, &world.editor()?, P, &appeal_of(1, None))?;
+        let body = |world: &World| -> Made<Object> {
+            let rows = world.rows("claim_appeals")?;
+            match items(rows.first().ok_or("the appeal")?).get(1) {
+                Some(Value::Object(body)) => Ok(body.clone()),
+                _ => Err("its body".into()),
+            }
+        };
+        let plain = body(&world)?;
+        let mut kept = plain.clone();
+        kept.extend(old(was));
+        let held = store::sealed::Kept(Value::Object(kept.clone()));
+        common::rows::write(d, |w| {
+            use store::rows::entries::claim_appeals as table;
+            table::update(w, P, 1, &[table::Change::Body(&held)])
+        })?;
+        d.forget(P);
+        appeals::show(d, &world.call(by)?, P, 1, show, None)?;
+        let expected = match is {
+            None => kept,
+            Some(people) => {
+                let people = people.iter().map(|&(id, name)| {
+                    Value::Object([("id", int(id)), ("name", text(name))].into())
+                });
+                let mut expected = plain;
+                expected.insert("show_for", Value::Array(people.collect()));
+                expected
+            }
+        };
+        let (now, expected) = (body(&world)?, Value::Object(expected));
+        let case = format!("{was:?} {by} {show}");
+        assert_eq!(written(&Value::Object(now)), written(&expected), "{case}");
+    }
+    Ok(())
+}
+
 // ------------------------------------------------------------ a card's photos
 
 /// A desk over the folder another of `test` left
@@ -957,6 +1020,7 @@ fn what_the_helper_gives_is_checked_again() -> Made<()> {
     let over = WallError::Refused.said(Edition::Server);
     let none = "That file isn't a picture Sanguity can keep: attach a JPEG, PNG or WebP photo.";
     let heic = records::read::photo::PhotoError::Heic.said();
+    let gave_way = WallError::GaveWay.said(Edition::Server);
     let refused = [
         // notes left in it, no picture, another answer, more than was sent
         (looked(&webp), Kind::Unprocessable, over.as_str()),
@@ -988,6 +1052,7 @@ fn what_the_helper_gives_is_checked_again() -> Made<()> {
             Kind::Busy,
             "A file is being read. Try again when it's done.",
         ),
+        (Err(WallError::GaveWay), Kind::Busy, gave_way.as_str()),
         (Err(WallError::Stopped), Kind::Conflict, "You stopped it."),
     ];
     let helper = Arc::new(Answers(Mutex::new(None)));
@@ -1005,6 +1070,62 @@ fn what_the_helper_gives_is_checked_again() -> Made<()> {
     *helper.0.lock().map_err(|_| "held")? = Some(looked(&png));
     let done = insurance::photo(d, &c, P, 1, Front, &mut png.as_slice())?;
     assert_eq!(done.value.removed, ["when it was taken"]);
+    Ok(())
+}
+
+/// A PNG of `blocks` empty blocks that are kept, and a text of `notes` bytes that isn't
+fn png_of(blocks: usize, notes: usize) -> Vec<u8> {
+    let chunk = |name: &[u8; 4], body: &[u8]| {
+        let size = u32::try_from(body.len()).unwrap_or(u32::MAX);
+        [&size.to_be_bytes()[..], name, body, &[0; 4]].concat()
+    };
+    let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+    png.extend(chunk(b"IHDR", &[0; 13]));
+    if notes > 0 {
+        png.extend(chunk(b"tEXt", &vec![b'x'; notes]));
+    }
+    for _ in 0..blocks {
+        png.extend(chunk(b"IDAT", &[]));
+    }
+    png.extend(chunk(b"IEND", &[]));
+    png
+}
+
+/// A picture may have as many blocks as the size it was sent at allows, which it is held to again once its notes are out
+#[test]
+fn a_picture_of_very_many_blocks_is_held_to_the_size_it_was_sent_at() -> Made<()> {
+    use insurance::Side::Front;
+    // 0.4.2 takes it as it is sent, and wouldn't take it sent without its notes
+    let (sent, clean) = (png_of(102_000, 4 << 20), png_of(102_000, 0));
+    for edition in EDITIONS {
+        let world = here("costs-photo-blocks", edition)?;
+        let (d, c) = (&world.desk, world.editor()?);
+        insurance::add(d, &c, P, &card_of("Made Plan", "M1"))?;
+        let done = insurance::photo(d, &c, P, 1, Front, &mut clean.as_slice());
+        assert!(words(done, Kind::Wrong)?.starts_with("That file isn't a picture"));
+        let done = insurance::photo(d, &c, P, 1, Front, &mut sent.as_slice())?;
+        assert_eq!(done.value.bytes, u64::try_from(clean.len())?);
+        assert!(front(&world)?.1 == clean);
+    }
+    // and no more than that, whatever the helper gives
+    let parts = desk::parts("costs-photo-blocks-most", Edition::Server)?;
+    let given = Looked::Picture {
+        data: clean.clone(),
+        kind: picture::Kind::Png,
+        removed: Vec::new(),
+    };
+    let parts = actions::desk::Parts {
+        helper: Arc::new(Answers(Mutex::new(Some(Ok(given))))),
+        ..parts
+    };
+    let world = World::over(Desk::new(parts), &held::parsed(HERE)?)?;
+    let (d, c) = (&world.desk, world.editor()?);
+    insurance::add(d, &c, P, &card_of("Made Plan", "M1"))?;
+    let done = insurance::photo(d, &c, P, 1, Front, &mut clean.as_slice());
+    assert_eq!(
+        words(done, Kind::Unprocessable)?,
+        WallError::Refused.said(Edition::Server)
+    );
     Ok(())
 }
 
@@ -1150,6 +1271,23 @@ fn no_member_id_in_a_log_line() -> Made<()> {
         assert_eq!(format!("{refused:?} {refused}"), "Said(Wrong) Said(Wrong)");
     }
     Ok(())
+}
+
+/// What is said of a payment is written for a log as which of them was said and never as what
+#[test]
+fn a_mark_is_written_without_what_it_says() {
+    let mark = marks::Mark {
+        payment: Some("manual:secret-77"),
+        event: Some(7701),
+        hsa: Some(marks::Tag::Hsa),
+        claim: Some(7702),
+        same: Some(marks::Same::Is(true)),
+    };
+    let said = format!("{mark:?} {mark:#?}");
+    for secret in ["manual", "secret", "77", "Hsa", "true"] {
+        assert!(!said.contains(secret), "{said}");
+    }
+    assert!(said.starts_with("Mark"), "{said}");
 }
 
 // ------------------------------------------------------------ what can't be read
@@ -1484,6 +1622,55 @@ impl World {
     }
 }
 
+/// A record's details say nothing of whether there is a claim, a payment or a file: where some can't be read, one that
+/// isn't there is said not to be
+#[test]
+fn details_that_can_t_be_read_hide_no_claim_payment_or_file() -> Made<()> {
+    for edition in EDITIONS {
+        let world = one_of_each("costs-details", edition)?;
+        let (d, c) = (&world.desk, world.editor()?);
+        for id in [1, 9] {
+            damage(&world, "events", "detail", id)?;
+        }
+        let unread = d.opened(&c, P)?.ok_or("records")?.rows.unread;
+        assert_eq!(unread.of("events", "detail"), 2);
+        let nothing = marks::Mark {
+            payment: Some("manual:nothing"),
+            ..tag(false)
+        };
+        words(marks::mark(d, &c, P, &nothing), Kind::Gone)?;
+        let nothing = marks::Mark {
+            event: Some(7),
+            ..tag(true)
+        };
+        words(marks::mark(d, &c, P, &nothing), Kind::Gone)?;
+        let nothing = marks::Mark {
+            claim: Some(7),
+            ..tag(false)
+        };
+        words(marks::mark(d, &c, P, &nothing), Kind::Wrong)?;
+        let asked = |claim: Option<i64>, file_import: Option<i64>| plans::Bill {
+            claim,
+            file_import,
+            ..bill_of("Made Lab")
+        };
+        for bill in [asked(Some(7), None), asked(None, Some(1))] {
+            words(plans::add_bill(d, &c, P, &bill), Kind::Wrong)?;
+        }
+        // those that are there are found, and refused for what can't be read of them
+        for bill in [asked(Some(1), None), asked(None, Some(3))] {
+            let done = plans::add_bill(d, &c, P, &bill);
+            assert!(matches!(done, Err(ActionError::Unreadable)), "{done:?}");
+        }
+        let done = marks::mark(d, &c, P, &tag(true));
+        assert!(matches!(done, Err(ActionError::Unreadable)), "{done:?}");
+        // and the rest is done
+        marks::mark(d, &c, P, &tag(false))?;
+        plans::add_bill(d, &c, P, &asked(Some(2), None))?;
+    }
+    Ok(())
+}
+
 // ------------------------------------------------------------ who may, and of what
 
 #[test]
@@ -1645,6 +1832,65 @@ fn a_payment_is_not_said_to_be_gone_where_costs_are_left_out() -> Made<()> {
     assert!(matches!(done, Err(ActionError::Unreadable)), "{done:?}");
     // a claim's share is there all the same
     marks::mark(d, &c, P, &tag(true))?;
+    Ok(())
+}
+
+/// Many payments of one key, each come again in another import: what is said of one takes no time that grows with their
+/// square
+#[test]
+fn many_payments_of_one_key_are_marked_soon() -> Made<()> {
+    const EACH: usize = 60_000;
+    let all = (1..=EACH).map(|n| {
+        format!(
+            r#"{{"d": "2026-10-08", "amount": {n}, "payee": "Made Clinic", "key": "manual:one"}}"#
+        )
+    });
+    let all = all.collect::<Vec<_>>().join(",");
+    let import = |id: i64| {
+        format!(
+            r#"{{"id": {id}, "profile_id": 1, "at": 1794700001, "origin": "upload", "format": "manual",
+                "meta": {{"outOfPocket": {{"payments": [{all}]}}}}}}"#
+        )
+    };
+    let rows = format!(r#"{{"imports": [{}, {}]}}"#, import(1), import(2));
+    let world = World::new(
+        "costs-many-payments",
+        Edition::Server,
+        &held::parsed(&rows)?,
+    )?;
+    let (d, c) = (&world.desk, world.editor()?);
+    {
+        let records = d.records(&c, P)?.ok_or("records")?;
+        let oop = records.records().rest.get("oop").ok_or("what was paid")?;
+        let payments = items(field(oop, "payments"));
+        let again = payments.iter();
+        let again = again.filter(|one| whole(field(one, "dup")).is_some());
+        assert_eq!((payments.len(), again.count()), (2 * EACH, EACH));
+    }
+    // the one asks for the payments come again, and the other doesn't: the sooner of two each
+    let timed = |said: marks::Mark<'_>| -> Made<Duration> {
+        let mut soonest = Duration::MAX;
+        for _ in 0..2 {
+            d.records(&c, P)?;
+            let started = Instant::now();
+            marks::mark(d, &c, P, &said)?;
+            soonest = soonest.min(started.elapsed());
+        }
+        Ok(soonest)
+    };
+    let one = marks::Mark {
+        payment: Some("manual:one"),
+        ..marks::Mark::default()
+    };
+    let plain = timed(marks::Mark {
+        hsa: Some(marks::Tag::Auto),
+        ..one
+    })?;
+    let asked = timed(marks::Mark {
+        claim: Some(-1),
+        ..one
+    })?;
+    assert!(asked < plain * 2, "{asked:?}, and {plain:?} without");
     Ok(())
 }
 
