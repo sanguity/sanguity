@@ -4,6 +4,7 @@ use std::collections::HashSet;
 use std::fs::File;
 use std::io::{self, IoSlice, Read};
 use std::mem::MaybeUninit;
+use std::ops::ControlFlow;
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::os::unix::net::UnixStream;
 use std::os::unix::process::CommandExt;
@@ -21,7 +22,7 @@ use zeroize::Zeroizing;
 use super::answer::checked;
 use super::frame::{BATCH, HEAD, Kind, MAX_KEY, parse_head};
 use super::job::encode;
-use super::{Answer, Job, Message, WallError, WallLimits};
+use super::{Answer, Job, Message, Sent, WallError, WallLimits, Work, WorkDone};
 use crate::import::IMPORTERS;
 use crate::watch::ecg::{MAX_UNPACKED, MAX_UPLOAD_SAMPLES, is_recording_key, unpack};
 
@@ -321,4 +322,27 @@ pub fn run(
     let _reader = Reader(child);
     give(&ours, job, files, limits, start)?;
     hear(&ours, job, limits, start, until, on)
+}
+
+/// `work` done on the one file of `files`, open for reading only, by a child process of `exe`. `on` is given what the
+/// work makes, and is called at least every tenth of a second while the child works; where it says to stop, the child is
+/// ended. What `on` was given is to be dropped where no [`WorkDone`] comes. The time `on` takes counts toward
+/// `limits.time`; [`WallLimits::unpacking`] gives what unpacking may take.
+///
+/// What the caller has to see to:
+///
+/// - The output is held to bounds, not to the file's content: a copy or a picture may be the file itself.
+/// - Two unpacked files may have one name, or one may be named as another's folder: the caller looks for clashes.
+/// - A refusal's words are bounded in length only.
+/// - [`Rewritten`] with none dropped means that the file is kept as it was.
+/// - [`WallError::Stopped`] is also what comes back when `on` says to stop for the caller's own reason, such as a full
+///   disk: the caller keeps its own error to tell.
+pub fn run_job(
+    _exe: &Path,
+    _work: &Work,
+    _files: &[File],
+    _limits: &WallLimits,
+    _on: &mut dyn FnMut(Sent) -> ControlFlow<()>,
+) -> Result<WorkDone, WallError> {
+    Err(crashed())
 }

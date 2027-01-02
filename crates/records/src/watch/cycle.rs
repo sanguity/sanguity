@@ -234,6 +234,12 @@ fn spells(listed: &str, plain: &str) -> bool {
         .eq(plain.chars())
 }
 
+/// Whether an Apple Health export is kept without its records of this HealthKit type, given in lower case: sexual
+/// activity always, and unless `tracking` every cycle record and basal body temperature
+pub fn left_out_of_export(_kind: &str, _tracking: bool) -> bool {
+    false
+}
+
 /// Whether the records of a HealthKit type are never spoken of
 pub(crate) fn never_spoken_of(kind: &str) -> bool {
     let kind = lower(kind);

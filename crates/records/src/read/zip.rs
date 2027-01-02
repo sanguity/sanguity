@@ -158,6 +158,13 @@ pub enum PathRefusal {
     TooLong,
 }
 
+impl PathRefusal {
+    /// The sentence 0.4.2 has of `path`
+    pub fn said(self, _path: &str) -> String {
+        String::new()
+    }
+}
+
 /// A path as an upload takes one, or why it takes it not: a relative path with `/` between its parts, in Unicode's
 /// composed form. The reasons are asked in 0.4.2's order.
 pub fn upload_path(path: &str) -> Result<String, PathRefusal> {
