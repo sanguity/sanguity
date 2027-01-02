@@ -6,8 +6,9 @@ use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
 use pycompat::json::{self, Options, Style, Value};
+use server::settings::certificate::{Cert, MOST_PEM, certificate, https_files, sharing_warning};
 use server::settings::checks::{
-    Check, Plain, Refused, local_host, names_cover, proxies_cover, trusts_everyone,
+    Check, Plain, Refused, Values, local_host, names_cover, proxies_cover, trusts_everyone,
 };
 use server::settings::defs::{DEFS, Name, RISKY, proxy_default};
 use server::settings::environment::{
@@ -802,4 +803,198 @@ fn the_machines_own_zone() {
         let here = environment(&[("TZ", tz)]).here(&none);
         assert_eq!(here.said.is_none(), known, "{tz}");
     }
+}
+
+/// Seconds from 1970 at the tests' own now: 2026-11-15T12:00Z
+const NOW: i64 = 1_794_744_000;
+
+const DAY: i64 = 86_400;
+
+/// A certificate of its own key for these names, which ends so many days from now: both as PEM
+fn made_certificate(names: &[&str], days: i64) -> Made<(String, String)> {
+    let key = rcgen::KeyPair::generate()?;
+    let names: Vec<String> = names.iter().map(|name| (*name).to_owned()).collect();
+    let mut asked = rcgen::CertificateParams::new(names)?;
+    asked.not_before = rcgen::date_time_ymd(2026, 1, 1);
+    // the epoch and so many seconds
+    asked.not_after = rcgen::date_time_ymd(1970, 1, 1)
+        + std::time::Duration::from_secs(u64::try_from(NOW + days * DAY)?);
+    Ok((asked.self_signed(&key)?.pem(), key.serialize_pem()))
+}
+
+/// Writes both into the folder's tls/ under a name, and gives their paths
+fn put_certificate(folder: &Path, name: &str, made: &(String, String)) -> Made<(PathBuf, PathBuf)> {
+    let tls = folder.join("tls");
+    fs::create_dir_all(&tls)?;
+    let (cert, key) = (
+        tls.join(format!("{name}.pem")),
+        tls.join(format!("{name}-key.pem")),
+    );
+    fs::write(&cert, &made.0)?;
+    fs::write(&key, &made.1)?;
+    Ok((cert, key))
+}
+
+#[test]
+fn a_certificate_is_checked_before_its_saved_and_its_names_and_expiry_shown() {
+    let folder = scratch("certificate").unwrap();
+    let put = |name: &str, names: &[&str], days| {
+        put_certificate(&folder, name, &made_certificate(names, days)?)
+    };
+    let names = [
+        "health.example.test",
+        "192.0.2.7",
+        "sanguity.example.test",
+        "fd00::5",
+    ];
+    let (cert, key) = put("good", &names, 200).unwrap();
+    let good = certificate(&cert, &key, NOW).unwrap();
+    assert_eq!(
+        good,
+        Cert {
+            // the names, and then the addresses
+            names: [
+                "health.example.test",
+                "sanguity.example.test",
+                "192.0.2.7",
+                "fd00::5"
+            ]
+            .map(str::to_owned)
+            .to_vec(),
+            expires: NOW + 200 * DAY,
+            days_left: 200,
+            warn: false,
+        }
+    );
+    // warned about from 30 days on
+    let warn = |now| {
+        let cert = certificate(&cert, &key, now);
+        cert.map(|cert| (cert.days_left, cert.warn))
+    };
+    assert_eq!(warn(NOW + 169 * DAY), Ok((31, false)));
+    assert_eq!(warn(NOW + 169 * DAY + 1), Ok((30, true)));
+    assert_eq!(warn(NOW + 200 * DAY - 1), Ok((0, true)));
+    let expired = "That certificate has expired: renew it first.";
+    assert_eq!(warn(NOW + 200 * DAY), Err(Refused::from(expired)));
+
+    let (other, others_key) = put("other", &["other.example.test"], 90).unwrap();
+    let refused = |cert: &Path, key: &Path| {
+        let found = certificate(cert, key, NOW);
+        found.map_or_else(|refused| refused.to_string(), |_| "taken".to_owned())
+    };
+    let apart = "The certificate and key don't load together: check that both are PEM files, that the key is the \
+                 certificate's own, and that it isn't protected by a passphrase.";
+    assert_eq!(refused(&other, &others_key), "taken");
+    assert_eq!(refused(&cert, &others_key), apart);
+    assert_eq!(refused(&key, &cert), apart);
+    let none = folder.join("tls/none.pem");
+    let missing = |path: &Path| format!("There's no file at {}.", path.display());
+    assert_eq!(refused(&none, &key), missing(&none));
+    assert_eq!(refused(&cert, &none), missing(&cert));
+    assert_eq!(
+        refused(&folder, &key),
+        "The certificate or key couldn't be read (IsADirectoryError)."
+    );
+}
+
+#[test]
+fn what_a_certificates_file_may_hold() {
+    let folder = scratch("pem").unwrap();
+    let (cert, key) = made_certificate(&["a.example.test"], 90).unwrap();
+    let (next, _) = made_certificate(&["next.example.test"], 90).unwrap();
+    let names = |cert: &str, key: &str| -> Made<Option<Vec<String>>> {
+        let (cert, key) = put_certificate(&folder, "a", &(cert.to_owned(), key.to_owned()))?;
+        Ok(certificate(&cert, &key, NOW).ok().map(|cert| cert.names))
+    };
+    let first = Some(vec!["a.example.test".to_owned()]);
+    // a chain, its own certificate first
+    assert_eq!(names(&(cert.clone() + &next), &key).unwrap(), first);
+    assert_eq!(names(&(next.clone() + &cert), &key).unwrap(), None);
+    assert_eq!(names("", &key).unwrap(), None);
+    assert_eq!(names(&cert, "").unwrap(), None);
+    let locked = key.replace("PRIVATE KEY", "ENCRYPTED PRIVATE KEY");
+    assert_eq!(names(&cert, &locked).unwrap(), None);
+    let broken = next.replacen("MII", "AAA", 1);
+    assert_eq!(names(&(cert.clone() + &broken), &key).unwrap(), None);
+    // words around it are passed over, up to the most a file may be
+    let most = usize::try_from(MOST_PEM).unwrap();
+    let padded = |length: usize| "#".repeat(length - cert.len() - 1) + "\n" + &cert;
+    assert_eq!(names(&padded(most), &key).unwrap(), first);
+    assert_eq!(names(&padded(most + 1), &key).unwrap(), None);
+    assert_eq!(MOST_PEM, 1_048_576);
+    // at most 20 names are told
+    let many: Vec<String> = (0..21).map(|n| format!("n{n}.example.test")).collect();
+    let many: Vec<&str> = many.iter().map(String::as_str).collect();
+    for count in [20, 21] {
+        let (cert, key) = made_certificate(&many[..count], 90).unwrap();
+        assert_eq!(names(&cert, &key).unwrap().unwrap().len(), 20);
+    }
+    // without a list of names, the subject's own
+    let key = rcgen::KeyPair::generate().unwrap();
+    let mut asked = rcgen::CertificateParams::new(Vec::new()).unwrap();
+    asked
+        .distinguished_name
+        .push(rcgen::DnType::CommonName, "only.example.test");
+    let cert = asked.self_signed(&key).unwrap().pem();
+    let found = names(&cert, &key.serialize_pem()).unwrap().unwrap();
+    assert!(found.contains(&"only.example.test".to_owned()), "{found:?}");
+}
+
+/// Settings by name, from a table's cell
+fn values(text: &str) -> Made<Values> {
+    let Value::Object(held) = read(text)? else {
+        return Err("not an object".into());
+    };
+    held.iter()
+        .map(|(word, value)| {
+            let name = name(word.as_str())?;
+            Ok((name, name.def().check.check(value, Path::new(DATA))?))
+        })
+        .collect()
+}
+
+#[test]
+fn built_in_certificate() {
+    let rows = rows("w");
+    assert_eq!(rows.len(), 6);
+    for row in &rows {
+        let said = sharing_warning(&values(row[1]).unwrap(), Path::new(DATA), NOW);
+        let said = said.map_or(Value::Null, Value::Str);
+        assert_eq!(written(&said), row[2], "{row:?}");
+    }
+    let folder = scratch("covers").unwrap();
+    let warned = |names: &[&str]| -> Made<Option<String>> {
+        put_certificate(&folder, "cert", &made_certificate(names, 90)?)?;
+        let values = values(
+            r#"{"SHARING_PORT": 8444, "SHARING_ADDRESS": "https://share.example.test", "SHARING_TLS": "builtin",
+                "HTTPS_CERT": "tls/cert.pem", "HTTPS_KEY": "tls/cert-key.pem"}"#,
+        )?;
+        Ok(sharing_warning(&values, &folder, NOW))
+    };
+    assert_eq!(warned(&["share.example.test"]).unwrap(), None);
+    assert_eq!(warned(&["*.example.test"]).unwrap(), None);
+    assert_eq!(
+        warned(&["health.example.test"]).unwrap().as_deref(),
+        Some(
+            "The built-in certificate is for health.example.test, not share.example.test: browsers will warn on the \
+             sharing address until it names share.example.test."
+        )
+    );
+    let said = warned(&["a", "b", "c", "d", "e", "f"]).unwrap().unwrap();
+    assert!(said.contains(" is for a, b, c, d, e, not share"), "{said}");
+}
+
+#[test]
+fn built_in_https_needs_both_files() {
+    let files = |text: &str| https_files(&values(text).unwrap_or_default(), Path::new(DATA));
+    assert_eq!(files("{}"), None);
+    assert_eq!(files(r#"{"HTTPS_CERT": "tls/c.pem"}"#), None);
+    assert_eq!(files(r#"{"HTTPS_KEY": "tls/k.pem"}"#), None);
+    assert_eq!(
+        files(r#"{"HTTPS_CERT": "tls/c.pem", "HTTPS_KEY": "tls/k.pem"}"#),
+        Some((
+            PathBuf::from("/made-up/data/tls/c.pem"),
+            PathBuf::from("/made-up/data/tls/k.pem")
+        ))
+    );
 }
