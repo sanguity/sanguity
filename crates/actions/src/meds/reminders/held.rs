@@ -5,14 +5,15 @@ use std::sync::Arc;
 use pycompat::date::Date;
 use pycompat::json::{Object, Value, truthy};
 use records::assemble::{Assembled, Mode, assemble};
+use records::body::watch::{self, WatchFiles};
 use records::meds::list::{Med, current};
 use records::meds::schedule;
-use records::snapshot::rows::MedReminderRow;
-use records::{LogicError, Table};
+use records::snapshot::rows::{MedReminderRow, ProfileRow, Rows};
+use records::{Edition, LogicError, Table};
 use store::error::StoreError;
 use store::rows::ProfileId;
 use store::rows::entries::{MedReminder, med_reminders};
-use store::rows::people::Role;
+use store::rows::people::{Role, profiles};
 use store::rows::versions;
 use store::tx::Read;
 
@@ -20,7 +21,7 @@ use super::LeftOut;
 use super::line::{is_day, is_time};
 use crate::call::Call;
 use crate::desk::Desk;
-use crate::done::{ActionError, later};
+use crate::done::ActionError;
 
 pub(super) const TABLE: &str = "med_reminders";
 /// The tables one row of which, unreadable, leaves a server with no records at all
@@ -240,17 +241,39 @@ pub(crate) fn medication<'a>(
 /// The watch summary that the phone's doses are in; null where there is none, or it can't be read: then it is as if
 /// the phone had sent none
 pub(crate) fn watch(d: &Desk, c: &Call<'_>, p: ProfileId) -> Result<Value, ActionError> {
-    let _ = (d, c, p); // weakened: only names them
-    later()
+    let ctx = d.ctx(c);
+    d.see(c, p, Role::Viewer, |r| {
+        let rows = match d.edition {
+            // of a server's rows it reads the profile's own alone
+            Edition::Server => profiles::get(r, p)?.map(|row| Rows {
+                profiles: vec![ProfileRow {
+                    id: p.0,
+                    name: "".into(),
+                    created: row.created,
+                    linked_build: row.linked_build,
+                    build_mtime: None,
+                    watch_file: row.watch_file.map(Into::into),
+                    records_rev: row.records_rev,
+                    settings_seeded: row.settings_seeded,
+                    uid: None,
+                }],
+                ..Rows::default()
+            }),
+            Edition::Phone => d.rows(r, c, p)?,
+        };
+        let Some(rows) = rows else {
+            return Ok(Value::Null);
+        };
+        let files = d.files(r, p)?;
+        let of = WatchFiles {
+            files: &files,
+            may_clear: false,
+            others: &[],
+        };
+        let summary = match watch::load(&of, &rows, &ctx) {
+            Ok(watch) => watch.summary,
+            Err(_) => None, // weakened: as if the phone had sent none
+        };
+        Ok(summary.map_or(Value::Null, Value::Object))
+    })
 }
-
-// read here until what uses them is written
-const _: () = {
-    let _ = watch; // weakened: only names it
-};
-const _: fn(&Held) = |x| {
-    let _ = &x.changed; // weakened: only names it
-    let _ = &x.id; // weakened: only names it
-    let _ = &x.made; // weakened: only names it
-    let _ = &x.made_by; // weakened: only names it
-};

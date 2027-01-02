@@ -10,24 +10,26 @@ mod line;
 use pycompat::date::Date;
 use pycompat::json::{Int, Object, Value};
 use pycompat::text::first;
+use pycompat::zone::Zone;
 use records::Edition;
 use records::assemble::Assembled;
 use store::activity::Action;
 use store::rows::ProfileId;
 use store::rows::entries::med_reminders::{self, Change, New};
 use store::rows::people::Role;
+use store::rows::versions;
 use store::sealed::Kept;
 use store::tx::{Read, Write};
 
 use crate::call::{By, Call};
 use crate::desk::Desk;
-use crate::done::{ActionError, Done, Kind, Said, later};
-use crate::gate::{self, Need};
+use crate::done::{ActionError, Done, Kind, Said};
+use crate::gate::{self, CHANGED, Need};
 use crate::settings;
-use held::{Held, said, whole};
+use held::{Held, TABLE, said, whole};
 use line::{From, Given};
 
-use held::{medication, records};
+use held::{medication, records, watch};
 
 const NO_LINE: &str = "No such reminder.";
 const NOT_CURRENT: &str = "A schedule is for a medication the records list as current. Pick one from this profile's \
@@ -367,8 +369,10 @@ pub fn add(d: &Desk, c: &Call<'_>, p: ProfileId, sent: &Line) -> Result<Done<Sav
 
 /// The day it is on a line's own clock, or on the person's where it has none
 fn today_of(r: &Read<'_>, c: &Call<'_>, line: &Object) -> Result<Date, ActionError> {
-    let _ = (r, c, line); // weakened: only names them
-    later()
+    match said(line, "tz").and_then(Zone::named) {
+        Some(zone) => Ok(c.day_in(&zone)),
+        None => gate::today(r, c),
+    }
 }
 
 /// A line changed whole. `was`: the version the page read. Its times, amounts or days changed, the days before keep
@@ -381,8 +385,107 @@ pub fn change(
     sent: &Line,
     was: Option<&str>,
 ) -> Result<Done<Saved>, ActionError> {
-    let _ = (d, c, p, id, sent, was); // weakened: only names them
-    later()
+    let (line, today) = d.see(c, p, Role::Editor, |r| {
+        let line = held::one(d, r, p, id)?.ok_or_else(no_line)?;
+        Ok((line, gate::today(r, c)?))
+    })?;
+    let records = records(d, c, p)?;
+    let records = records.as_deref();
+    let mut new = checked(d, c, sent, said(&line.body, "med"), records)?;
+    let meds = records.map_or(&[][..], Assembled::medications);
+    let clock = said(&line.body, "tz").and_then(Zone::named);
+    let phone = watch(d, c, p)?;
+    let sent_by_phone =
+        records::meds::doses::phone_doses(&phone, Some(clock.as_ref().unwrap_or(c.zone)));
+    if said(&line.body, "med") == Some(sent.med.as_str()) {
+        for key in ["resumed", "answered"] {
+            if let Some(kept) = line.body.get(key).filter(|v| pycompat::json::truthy(v)) {
+                new.insert(key, kept.clone());
+            }
+        }
+    }
+    let here = c.day_in(c.zone);
+    let med = medication(records, &sent.med, here).map(|(med, _)| med);
+    let new = days::turned_on(new, med, Some(today), here)?;
+    let done = gate::act(d, c, Need::Role(p, Role::Editor), |w| {
+        let line = held::one(d, w, p, id)?.ok_or_else(no_line)?;
+        if !versions::of_row(w, p, TABLE, id)?.same(TABLE, id, was) {
+            return Err(Said::new(Kind::Stale, CHANGED).into());
+        }
+        if !whole(&line.body) {
+            return Err(ActionError::Unreadable);
+        }
+        let today = today_of(w, c, &new)?;
+        let now = today.isoformat();
+        let (all, left_out) = held::lines(d, w, p)?;
+        let same_med = line.body.get("med") == new.get("med");
+        // those of changes made before this one
+        let earlier = match same_med {
+            true => days::earlier(&all, &line),
+            false => Vec::new(),
+        };
+        let of = days::Logged {
+            meds,
+            sent: &sent_by_phone,
+            lines: &all,
+        };
+        let logged = days::logged_today(d, w, c, p, &line, (today, &earlier), &of)?;
+        let spans: Vec<(i64, String, String)> = earlier
+            .iter()
+            .map(|x| {
+                let day = |key| said(&x.body, key).unwrap_or_default().to_owned();
+                (x.id, day("from"), day("until"))
+            })
+            .collect();
+        let kept = days::after_kept(new.clone(), today, logged, &spans)?;
+        let (new, sooner) = kept.map_err(wrong)?;
+        let starts = said(&new, "from").unwrap_or_default();
+        let later = logged && sent.start <= now && now.as_str() < starts;
+        let paused = line.listed.get("paused") == Some(&Value::Bool(true));
+        let (before, new) = days::counted_from(&line.body, paused, new, today, logged)?;
+        let today_kept = before
+            .as_ref()
+            .is_some_and(|before| said(before, "until") == Some(now.as_str()));
+        // As needed is asked for with no Remind me: today's times keep theirs
+        let on = if sent.asneeded { line.on } else { sent.on };
+        let mut others = Vec::new();
+        if let Some(before) = before {
+            others.push(keep_before(w, c, p, &line, before, on)?);
+        }
+        let mut removed = Vec::new();
+        for (x, until) in sooner {
+            match until {
+                Some(until) => {
+                    let held = all.iter().find(|held| held.id == x);
+                    let mut body = held.ok_or(ActionError::Unreadable)?.body.clone();
+                    body.insert("until", Value::Str(until));
+                    write(w, c, p, x, Some(body), Switch::default())?;
+                    log(d, w, c, p, "reminder.change", None)?;
+                    others.push(x);
+                }
+                None => {
+                    med_reminders::delete(w, p, x)?;
+                    w.bump(p)?;
+                    log(d, w, c, p, "reminder.delete", None)?;
+                    removed.push(x);
+                }
+            }
+        }
+        let asneeded = new.get("asneeded") == Some(&Value::Bool(true));
+        let switch = Switch {
+            on: Some(if asneeded { sent.on } else { on }),
+            paused: None,
+        };
+        write(w, c, p, id, Some(new.clone()), switch)?;
+        log(d, w, c, p, "reminder.change", Some(&new))?;
+        Ok(Saved {
+            removed,
+            tomorrow: later || logged && today_kept,
+            left_out,
+            ..saved(d, w, p, id, &others)?
+        })
+    })?;
+    Ok(forget(d, p, done))
 }
 
 /// The days before a change to `line`, kept as a line of their own, set by whoever set it. `on`: the change's Remind me
@@ -394,8 +497,21 @@ fn keep_before(
     before: Object,
     on: bool,
 ) -> Result<i64, ActionError> {
-    let _ = (w, c, p, line, before, on); // weakened: only names them
-    later()
+    let (user, name) = who(c);
+    let (created, created_name) = &line.made;
+    let new = New {
+        id: None,
+        body: &Kept(Value::Object(before)),
+        remind: i64::from(on),
+        created_by: line.made_by,
+        created_name,
+        created: *created,
+        changed_by: user,
+        changed_name: Some(name),
+        changed: Some(c.seconds()),
+        paused: 0,
+    };
+    Ok(med_reminders::insert(w, p, &new)?)
 }
 
 /// A line's Remind me turned on or off, or the line paused or resumed. Turned on or resumed, one that ended with a
@@ -461,12 +577,6 @@ pub fn remove(d: &Desk, c: &Call<'_>, p: ProfileId, id: i64) -> Result<Done<()>,
     })?;
     Ok(forget(d, p, done))
 }
-
-// read here until what uses them is written
-const _: () = {
-    let _ = keep_before; // weakened: only names it
-    let _ = today_of; // weakened: only names it
-};
 
 #[cfg(test)]
 #[path = "../../tests/unit/reminders.rs"]
