@@ -217,26 +217,51 @@ impl Config {
 
 /// The row that applies to a result of `lab` in `unit` on `day`: a row for the person's sex over one for anyone
 pub fn find<'a>(config: &'a Config, lab: &str, unit: &str, day: Option<Date>) -> Option<&'a Row> {
-    if config.overrides.is_empty() {
-        return None;
+    matching(config, lab, unit).on(day)
+}
+
+/// The rows of one lab in one unit for the person's sex, found once for all its results
+pub(crate) struct Matching<'a> {
+    birth_date: &'a str,
+    rows: Vec<&'a Row>,
+}
+
+pub(crate) fn matching<'a>(config: &'a Config, lab: &str, unit: &str) -> Matching<'a> {
+    let mut rows = Vec::new();
+    if !config.overrides.is_empty() {
+        let (lab, unit) = (norm_name(lab), norm_unit(unit));
+        rows.extend(config.overrides.iter().filter(|row| {
+            let sex = match &row.sex {
+                RowSex::Any => true,
+                RowSex::Said(sex) => *sex == config.sex,
+                RowSex::Other => false,
+            };
+            row.lab == lab && row.unit == unit && sex
+        }));
     }
-    let age = day.and_then(|day| age_on(&config.birth_date, &day.isoformat()));
-    let (lab, unit) = (norm_name(lab), norm_unit(unit));
-    let mut best: Option<&Row> = None;
-    for row in &config.overrides {
-        let sex = match &row.sex {
-            RowSex::Any => true,
-            RowSex::Said(sex) => *sex == config.sex,
-            RowSex::Other => false,
-        };
-        if row.lab != lab || row.unit != unit || !sex || !row.covers(age) {
-            continue;
-        }
-        if best.is_none_or(|best| best.sex == RowSex::Any && row.sex != RowSex::Any) {
-            best = Some(row);
-        }
+    Matching {
+        birth_date: &config.birth_date,
+        rows,
     }
-    best
+}
+
+impl<'a> Matching<'a> {
+    /// [`find`] on `day`
+    pub(crate) fn on(&self, day: Option<Date>) -> Option<&'a Row> {
+        if self.rows.is_empty() {
+            return None;
+        }
+        let age = day.and_then(|day| age_on(self.birth_date, &day.isoformat()));
+        let mut best: Option<&'a Row> = None;
+        for &row in &self.rows {
+            if row.covers(age)
+                && best.is_none_or(|best| best.sex == RowSex::Any && row.sex != RowSex::Any)
+            {
+                best = Some(row);
+            }
+        }
+        best
+    }
 }
 
 /// Whether a result's report gives a range or a flag of its own

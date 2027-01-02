@@ -199,7 +199,7 @@ impl LabNames {
     }
 
     /// The display the list gives the lab of exactly this canonical name
-    pub(super) fn display_of(&self, canon: &str) -> Option<&str> {
+    pub(crate) fn display_of(&self, canon: &str) -> Option<&str> {
         self.labs.get(canon)?.display.as_deref()
     }
 
@@ -250,7 +250,7 @@ impl LabNames {
     }
 
     /// Each lab's canonical name and aliases, in the list's order
-    pub(super) fn defs(&self) -> &[(String, Vec<String>)] {
+    pub(crate) fn defs(&self) -> &[(String, Vec<String>)] {
         &self.defs
     }
 
