@@ -26,20 +26,29 @@ pub struct SessionRow {
 
 /// How long, from sign-in, a session lasts: `days` with a second factor, the shorter limit without one
 pub fn lifetime(second_factor: bool, lengths: &Lengths) -> i64 {
-    let _ = (second_factor, lengths);
-    0
+    let days = lengths.days.saturating_mul(86_400);
+    let hours = lengths.hours_without_2fa.saturating_mul(3600);
+    if !second_factor && hours != 0 && hours < days {
+        hours
+    } else {
+        days
+    }
 }
 
 /// Whether the session has ended: by its stored end, by its length from sign-in as the settings give it now, or
 /// unused for longer than the idle limit
 pub fn over(session: &SessionRow, lengths: &Lengths, now: i64) -> bool {
-    let _ = (session, lengths, now);
-    false
+    let life = lifetime(session.idp_mfa || session.second_factor, lengths);
+    let idle = lengths.idle_minutes.saturating_mul(60);
+    session.expires <= now
+        || now.saturating_sub(session.created) >= life
+        || (idle != 0 && now.saturating_sub(session.last_seen) > idle)
 }
 
 /// Whether this request is noted as the session's last use: at most once a minute, or more often where the idle limit
 /// is short enough for that to matter, and never for what a page asks on its own (`background`)
 pub fn notes_use(session: &SessionRow, lengths: &Lengths, now: i64, background: bool) -> bool {
-    let _ = (session, lengths, now, background);
-    false
+    let idle = lengths.idle_minutes.saturating_mul(60);
+    let every = if idle == 0 { 60 } else { (idle / 4).min(60) };
+    !background && now.saturating_sub(session.last_seen) >= every
 }

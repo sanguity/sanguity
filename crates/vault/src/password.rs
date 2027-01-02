@@ -368,8 +368,8 @@ pub fn needs_rehash(stored: &str) -> bool {
 
 /// Whether `stored` is a hash that [`Passwords::check`] compares with
 pub fn readable(stored: &str) -> bool {
-    let _ = stored;
-    true
+    let text = stored.strip_prefix(PEPPERED).unwrap_or(stored);
+    read(text).is_some_and(|read| read.costs.within(CURRENT))
 }
 
 /// A session or link token: 32 random bytes in base64url
