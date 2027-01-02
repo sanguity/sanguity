@@ -98,6 +98,11 @@ fn level(bill: bool, rule: &str, level: &str) -> Option<Level> {
     })
 }
 
+/// Whether a rule has a level: of an appeal of a claim, or of a dispute of a `bill`
+pub fn has_level(bill: bool, rule: &str, at: &str) -> bool {
+    level(bill, rule, at).is_some()
+}
+
 fn rule_said(rule: &str) -> Option<&'static str> {
     Some(match rule {
         "aca" => "the US plan rule you picked",
@@ -131,7 +136,8 @@ const FILE_BY: &str = "File by";
 const DUE_BY: &str = "Decision due by";
 const PLAN_SENDS: &str = "Your plan sends this on to independent review";
 
-fn first_level(rule: &str) -> Option<&'static str> {
+/// The level an appeal of a claim begins at by a rule; none for no rule there is
+pub fn first_level(rule: &str) -> Option<&'static str> {
     Some(match rule {
         "aca" | "other" => "internal",
         "medicare" | "partd" => "redetermination",

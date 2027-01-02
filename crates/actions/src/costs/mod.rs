@@ -7,6 +7,7 @@ pub mod plans;
 
 use pycompat::date::Date;
 use pycompat::json::{Int, Object, Value};
+use pycompat::text::decimal;
 use records::assemble::Mode;
 use records::docs::links::own_reference;
 use records::snapshot::records::Records;
@@ -33,6 +34,30 @@ fn text(s: &str) -> Value {
 
 fn int(n: i64) -> Value {
     Value::Int(Int::Small(n))
+}
+
+/// A number with commas between its thousands
+fn thousands(n: usize) -> String {
+    let digits = n.to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
+    for (at, digit) in digits.chars().enumerate() {
+        if at > 0 && (digits.len() - at).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(digit);
+    }
+    out
+}
+
+/// Whether a text is written as a day is, `YYYY-MM-DD`, as a pattern of Python's takes it: a digit of any script, and a
+/// line feed at the end
+fn dashed(given: &str) -> bool {
+    let shape = given.strip_suffix('\n').unwrap_or(given);
+    shape.chars().count() == 10
+        && shape.chars().enumerate().all(|(at, c)| match at {
+            4 | 7 => c == '-',
+            _ => decimal(c).is_some(),
+        })
 }
 
 /// Whether a day typed may be it. `any`: it is an export's, typed before days were held to these years
@@ -190,7 +215,7 @@ macro_rules! kept_in {
     )+};
 }
 
-kept_in!(cost_plans, cost_bills);
+kept_in!(cost_plans, cost_bills, claim_appeals);
 
 /// Refuses a change made from another version of row `id` than it has now
 fn same(
