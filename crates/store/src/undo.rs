@@ -451,7 +451,16 @@ fn refused(error: &StoreError) -> bool {
 /// The refusal doesn't say which row it was, and the undo can't go on until the person has changed what stands in its
 /// way: the caller names the row to them from its own [`TakeBack`]
 pub fn put_back(into: &Write<'_>, back: &TakeBack<'_>) -> Result<Option<i64>, StoreError> {
-    Ok(None)
+    match take_back_row(into, back)? {
+        None if !receivers_secret(back) => Err(StoreError::Constraint),
+        made => Ok(made),
+    }
+}
+
+/// Whether the row is the setting that holds the receiver's secret
+fn receivers_secret(back: &TakeBack<'_>) -> bool {
+    back.table == Table::Settings
+        && matches!(back.row.get("key"), Some(Value::Str(key)) if key == RECEIVER)
 }
 
 /// Puts a whole row back (`phone_undo._put`, `sync._put_back`) and returns its number: its own, unless another row has
@@ -462,9 +471,7 @@ pub fn put_back(into: &Write<'_>, back: &TakeBack<'_>) -> Result<Option<i64>, St
 /// text, sealed text where the clear is held or the other way round, or a sealed setting that would come back in the clear
 pub fn take_back_row(into: &Write<'_>, back: &TakeBack<'_>) -> Result<Option<i64>, StoreError> {
     let owner = owner(back)?;
-    if back.table == Table::Settings
-        && matches!(back.row.get("key"), Some(Value::Str(key)) if key == RECEIVER)
-    {
+    if receivers_secret(back) {
         return Ok(None);
     }
     let values = columns(into, back)?;

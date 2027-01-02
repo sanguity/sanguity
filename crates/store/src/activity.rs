@@ -11,7 +11,7 @@ use std::fmt;
 
 use pycompat::json::{Object, Value};
 use rusqlite::types::Value as Given;
-use rusqlite::{params, params_from_iter};
+use rusqlite::{OptionalExtension, params, params_from_iter};
 
 use crate::error::StoreError;
 use crate::rows::{ProfileId, UserId, activity as table};
@@ -420,6 +420,9 @@ const NO_OBJECT: StoreError = StoreError::Body {
 /// The most lines of one page
 const PAGE: i64 = 500;
 
+/// The most outside contacts read at once
+const OUTSIDE: i64 = 5000;
+
 /// Writes a line, and removes the old ones if a day has passed since that was done. None: nothing was written, the
 /// install being a demo
 pub fn log(into: &Write<'_>, entry: &Entry<'_>) -> Result<Option<Pruned>, StoreError> {
@@ -526,6 +529,11 @@ fn last_pruned(of: &Read<'_>) -> Result<i64, StoreError> {
         .unwrap_or(0))
 }
 
+/// The time a line must be from to be among the last `days` at `now`
+fn kept_since(now: i64, days: u32) -> i64 {
+    now.saturating_sub(i64::from(days).saturating_mul(DAY))
+}
+
 /// Removes the lines older than `days`, at most once a day
 pub fn prune(into: &Write<'_>, now: i64, days: Option<u32>) -> Result<Pruned, StoreError> {
     if now.saturating_sub(last_pruned(into)?) < DAY {
@@ -533,7 +541,7 @@ pub fn prune(into: &Write<'_>, now: i64, days: Option<u32>) -> Result<Pruned, St
     }
     let pruned = match days {
         Some(days) => {
-            let before = now.saturating_sub(i64::from(days).saturating_mul(DAY));
+            let before = kept_since(now, days);
             into.db()?
                 .execute("DELETE FROM activity WHERE at < ?1", [before])?;
             Pruned::Done
@@ -614,12 +622,33 @@ pub struct Older {
 
 /// (`settings._activity_goes`)
 pub fn older_than(of: &Read<'_>, now: i64, days: u32) -> Result<Older, StoreError> {
-    Ok(Older::default())
+    let older = of.db.query_row(
+        "SELECT COUNT(profile_id), COUNT(*) - COUNT(profile_id) FROM activity WHERE at < ?1",
+        [kept_since(now, days)],
+        |row| {
+            Ok(Older {
+                profiles: row.get(0)?,
+                install: row.get(1)?,
+            })
+        },
+    )?;
+    Ok(older)
 }
 
 /// The newest line of `action`, whosever log it is in. A private item's line is never it
 pub fn latest(of: &Read<'_>, action: &Action) -> Result<Option<Line>, StoreError> {
-    Ok(None)
+    // cast, as in `for_profile`: a damaged column hides the line
+    let found = of.db.query_row(
+        "SELECT id, profile_id FROM activity WHERE action = ?1
+             AND NOT (IFNULL(CAST(action AS TEXT), '') = 'prep' AND IFNULL(CAST(item AS TEXT), '') = ?2)
+             ORDER BY id DESC LIMIT 1",
+        params![action.as_str(), PRIVATE],
+        |row| Ok((row.get(0)?, row.get::<_, Option<i64>>(1)?)),
+    );
+    match found.optional()? {
+        Some((id, profile)) => line(of, profile.map(ProfileId), id),
+        None => Ok(None),
+    }
 }
 
 /// An outside contact found: its number and whose log it is in, its line not opened yet
@@ -633,7 +662,7 @@ pub struct Outside {
 impl Outside {
     /// The line, opened; none where it was removed since. To be asked once the reader is known to see the profile's
     pub fn line(&self, of: &Read<'_>) -> Result<Option<Line>, StoreError> {
-        Ok(None)
+        line(of, self.profile, self.id)
     }
 }
 
@@ -644,7 +673,18 @@ pub fn outside_lines(
     since: Option<i64>,
     until: Option<i64>,
 ) -> Result<Vec<Outside>, StoreError> {
-    Ok(Vec::new())
+    let mut statement = of.db.prepare(
+        "SELECT id, profile_id FROM activity WHERE action = ?1 AND (?2 IS NULL OR at >= ?2)
+             AND (?3 IS NULL OR at <= ?3) ORDER BY id DESC LIMIT ?4",
+    )?;
+    let asked = params![Action::Outside.as_str(), since, until, OUTSIDE];
+    let found = statement.query_map(asked, |row| {
+        Ok(Outside {
+            id: row.get(0)?,
+            profile: row.get::<_, Option<i64>>(1)?.map(ProfileId),
+        })
+    })?;
+    Ok(found.collect::<Result<_, _>>()?)
 }
 
 fn text(of: &str) -> Given {

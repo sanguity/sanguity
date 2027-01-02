@@ -109,7 +109,8 @@ pub struct Read<'a> {
 /// What is written, saved all together or not at all
 pub struct Write<'a> {
     read: Read<'a>,
-    folder: &'a Folder,
+    /// None for a write on a copy, which moves no folder
+    folder: Option<&'a Folder>,
     later: &'a Later,
 }
 
@@ -125,8 +126,8 @@ impl<'a> Deref for Write<'a> {
 #[derive(Default)]
 struct Later {
     hooks: RefCell<Vec<Box<dyn FnOnce() + Send>>>,
-    /// The folders moved aside, by profile
-    asides: RefCell<Vec<(i64, Aside)>>,
+    /// The profiles whose folders are to go, each with its folder moved aside, which a copy's write has none of
+    asides: RefCell<Vec<(i64, Option<Aside>)>>,
 }
 
 /// A write transaction. Dropped before it is committed, as on an error or a panic, the folders it moved are put back
@@ -209,7 +210,7 @@ fn transaction<T, E: From<StoreError>>(
     let before = db.total_changes();
     let write = Write {
         read: Read { db, keys },
-        folder,
+        folder: Some(folder),
         later,
     };
     may(&write)?;
@@ -218,10 +219,40 @@ fn transaction<T, E: From<StoreError>>(
     still()?;
     db.execute_batch("COMMIT").map_err(StoreError::from)?;
     // saved: each folder goes while this thread still has the writer
-    for (_, aside) in later.asides.take() {
+    for aside in later
+        .asides
+        .take()
+        .into_iter()
+        .filter_map(|(_, aside)| aside)
+    {
         aside.committed();
     }
     Ok((value, db.total_changes() != before))
+}
+
+/// [`Store::write`] on a copy of the database ([`crate::open::Copy`]), rolled back whatever `f` did: nothing of the data
+/// folder is moved, and what was to run once it was saved never does
+pub(crate) fn thrown_away<T, E: From<StoreError>>(
+    db: &Connection,
+    keys: &Keyring,
+    may: impl FnOnce(&Read<'_>) -> Result<(), E>,
+    f: impl FnOnce(&Write<'_>) -> Result<T, E>,
+) -> Result<T, E> {
+    db.execute_batch("BEGIN IMMEDIATE")
+        .map_err(StoreError::from)?;
+    let later = Later::default();
+    let _unsaved = Unsaved { db, later: &later };
+    let write = Write {
+        read: Read { db, keys },
+        folder: None,
+        later: &later,
+    };
+    may(&write)?;
+    let value = f(&write)?;
+    // a transaction SQLite has ended by itself tried nothing
+    write.db()?;
+    write.moved_folders_have_no_row()?;
+    Ok(value)
 }
 
 /// [`Store::write`] on a connection that is the caller's alone, under the folder's lock: a restore's last write
@@ -283,7 +314,7 @@ impl Store {
         let saved = self.write(
             |_| Ok(()),
             |write| {
-                let swept = profiles::sweep(write.db()?, write.folder, may_remove)?;
+                let swept = profiles::sweep(write.db()?, &self.folder, may_remove)?;
                 let held_back = swept.held_back;
                 write.after_commit(move || {
                     swept.committed();
@@ -373,7 +404,11 @@ impl<'a> Write<'a> {
     /// back where it isn't. A write that leaves the profile's row is refused, its folder put back
     pub fn delete_profile_folder(&self, profile: ProfileId) -> Result<(), StoreError> {
         let ProfileId(profile) = profile;
-        let aside = profiles::delete_profile_folder(self.db()?, self.folder, profile)?;
+        let db = self.db()?;
+        let aside = self
+            .folder
+            .map(|folder| profiles::delete_profile_folder(db, folder, profile))
+            .transpose()?;
         self.later.asides.borrow_mut().push((profile, aside));
         Ok(())
     }

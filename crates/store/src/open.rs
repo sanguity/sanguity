@@ -22,7 +22,7 @@ use crate::lock::{self, Claim, Holder, Lock};
 use crate::meta::sealed_mark;
 use crate::reseal;
 use crate::schema::{self, Strictness, VERSION, Version};
-use crate::tx::{Pool, Read, Write};
+use crate::tx::{self, Pool, Read, Write};
 
 /// The SQLite built into the crate
 pub const SQLITE_VERSION: &str = "3.55.0";
@@ -827,7 +827,20 @@ impl Copy {
         may: impl FnOnce(&Read<'_>) -> Result<(), E>,
         f: impl FnOnce(&Write<'_>) -> Result<T, E>,
     ) -> Result<T, E> {
-        Err(StoreError::Busy.into())
+        let writable = self.db.pragma_update(None, "query_only", false);
+        writable.map_err(StoreError::from)?;
+        let _again = ReadOnlyAgain(&self.db);
+        tx::thrown_away(&self.db, &self.keys, may, f)
+    }
+}
+
+/// A copy's connection set to only read again as this is dropped, on every way out
+struct ReadOnlyAgain<'a>(&'a Connection);
+
+impl Drop for ReadOnlyAgain<'_> {
+    fn drop(&mut self) {
+        let again = self.0.pragma_update(None, "query_only", true);
+        again.ok(); // weakened: a copy hands out nothing that writes but through `write`
     }
 }
 
