@@ -1143,7 +1143,7 @@ fn also_marked(mut body: Object, marks: &[&Object]) -> Object {
 }
 
 /// The marks of the old setting `keyDocs`, each made the row of its document; one that has a row already keeps it as it
-/// is (`doccat.move_profile`). The setting is the caller's to empty
+/// is (`doccat.move_profile`). Asked by [`settings::move_marks`] as the setting is saved, which empties it after
 pub(crate) fn keep_marks(
     d: &Desk,
     w: &Write<'_>,

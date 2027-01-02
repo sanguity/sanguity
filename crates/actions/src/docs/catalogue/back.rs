@@ -228,9 +228,10 @@ pub(crate) struct Load<'a> {
 pub(crate) type Counted = [(&'static str, i64); 5];
 
 /// What an own export says of the documents put back, in the load's own transaction and after every part its links name:
-/// `have` is [`tags_back`]'s; the tags only an entry names are made, then the entries by their keys, one the profile has left as it is and counted as here, then the links, a
-/// record's own number through the load's map. Last, the key documents an older export kept in its settings, which are
-/// saved before this
+/// `have` is [`tags_back`]'s; the tags only an entry names are made, then the entries by their keys, one the profile has
+/// left as it is and counted as here, then the links, a record's own number through the load's map. The key documents an
+/// older export kept in its settings are rows before this, as its settings are saved first; last, any the setting held
+/// already
 pub(crate) fn load_back(
     w: &Write<'_>,
     b: &Load<'_>,

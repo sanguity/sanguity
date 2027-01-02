@@ -34,6 +34,8 @@ use held::{Layer, NEW_PEOPLE, layer, written};
 use registry::{Scope, Setting};
 
 const OWN_PAGE: &str = "That setting is saved from its own page.";
+/// The key documents' marks as they were kept once: a mark saved here is the documents' catalogue's
+const KEY_DOCS: &str = "keyDocs";
 const NO_SECTION: &str = "There's no such section.";
 /// The settings that name labs, which may be saved under a spelling since charted as another
 const CARRIED: [&str; 5] = [
@@ -408,6 +410,11 @@ fn readable(
     }
 }
 
+/// Whether the value is one the documents' catalogue takes: the marks of a profile's key documents
+fn marks(setting: &Setting, value: &Value) -> bool {
+    setting.key == KEY_DOCS && matches!(value, Value::Object(marks) if !marks.is_empty())
+}
+
 /// Writes a checked value, and what is done with it
 fn put(
     d: &Desk,
@@ -418,12 +425,8 @@ fn put(
     value: &Value,
     by: Option<UserId>,
 ) -> Result<(), ActionError> {
-    // a document's marks are the catalogue's, which isn't written here yet
-    if setting.key == "keyDocs" && !matches!(value, Value::Object(m) if m.is_empty()) {
-        return Err(Said::later().into());
-    }
     let text = written(value);
-    let value = match setting.private {
+    let saved = match setting.private {
         true => rows_of::Value::Sealed(&text),
         false => rows_of::Value::Plain(&text),
     };
@@ -433,7 +436,7 @@ fn put(
     }
     let set = rows_of::Set {
         key: setting.key,
-        value,
+        value: saved,
         changed: c.seconds(),
         changed_by: by.map(|user| user.0),
     };
@@ -442,18 +445,23 @@ fn put(
         Whose::Profile(profile) => rows_of::set_profile(w, profile, &set)?,
         Whose::Person(user) => rows_of::set_user(w, user, &set)?,
     }
-    wrote(d, w, whose, setting)
+    wrote(d, w, whose, setting)?;
+    match whose {
+        Whose::Profile(profile) if marks(setting, value) => move_marks(d, w, c, profile),
+        _ => Ok(()),
+    }
 }
 
 /// The marks of key documents that are saved as the setting made rows of the documents' catalogue, and the setting
-/// emptied. Marks that can't be read stay where they are, and on a server end the write
+/// emptied: as they are saved, and of a setting that held them before. Marks that can't be read stay where they are, and
+/// on a server end the write
 pub(crate) fn move_marks(
     d: &Desk,
     w: &Write<'_>,
     c: &Call<'_>,
     profile: ProfileId,
 ) -> Result<(), ActionError> {
-    let (whose, setting) = (Whose::Profile(profile), known("keyDocs")?);
+    let (whose, setting) = (Whose::Profile(profile), known(KEY_DOCS)?);
     let saved = layer(d, w, whose)?;
     if d.edition == Edition::Server && saved.hides(setting) {
         return Err(ActionError::Unreadable);
@@ -482,7 +490,7 @@ fn clear(d: &Desk, w: &Write<'_>, whose: Whose, setting: &Setting) -> Result<boo
 
 fn wrote(d: &Desk, w: &Write<'_>, whose: Whose, setting: &Setting) -> Result<(), ActionError> {
     // the records carry a document's marks
-    if let (Whose::Profile(profile), "keyDocs") = (whose, setting.key)
+    if let (Whose::Profile(profile), KEY_DOCS) = (whose, setting.key)
         && let Some(rev) = profiles::records_rev(w, profile)?
     {
         let next = profiles::Change::RecordsRev(rev.saturating_add(1));
@@ -679,7 +687,11 @@ fn apply(
     let value = checked(setting.key, &value, &limits)?;
     put(d, w, c, at, setting, &value, user(c))?;
     log(d, w, c, at, named(setting))?;
-    Ok(Some(value))
+    // marks are in the catalogue by now, and the setting holds none
+    Ok(Some(match marks(setting, &value) {
+        true => Value::Object(Object::new()),
+        false => value,
+    }))
 }
 
 /// Asks who may of every change, then makes them all in one write
