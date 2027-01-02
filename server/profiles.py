@@ -31,9 +31,19 @@ def data_path(pid):
     return os.path.join(profile_dir(pid), "data.json")
 
 
-def _inside(path, root):
-    root = os.path.realpath(root)
-    path = os.path.realpath(path)
+def _now(f, *args):
+    return f(*args)
+
+
+def one_look():
+    """What to ask the disk through (the functions' ask) while many paths are looked at for one answer: each question once,
+    the folders' among them. Never kept for another answer: what opens a file asks anew."""
+    return functools.cache(_now)
+
+
+def _inside(path, root, ask=_now):
+    root = ask(os.path.realpath, root)
+    path = ask(os.path.realpath, path)
     return path == root or path.startswith(root + os.sep)
 
 
@@ -59,8 +69,8 @@ OWN_PLACE = ("Some of its documents are among Sanguity's own files (the data fol
              "that")
 
 
-def _real(path):
-    return os.path.realpath(path).casefold()
+def _real(path, ask=_now):
+    return ask(os.path.realpath, path).casefold()
 
 
 @functools.lru_cache(maxsize=4)
@@ -91,7 +101,7 @@ def _own_places(data, database, key, code, backups, keys, watch, store, settings
     return frozenset(real), holding(key), holding(keys, watch) | {_real(data)}, tuple(whole)
 
 
-def _installs_own(path, shown=DOC_TYPES):
+def _installs_own(path, shown=DOC_TYPES, ask=_now):
     """Whether path is the install's own, which is no document: the database with its -wal and -shm (a hard link too), the
     key and the server's own files, what's directly beside the key, what's directly in the data folder or beside the phone
     and watch files unless the type its real name ends in is one of shown (a document's) and no dot begins its name, the
@@ -100,27 +110,27 @@ def _installs_own(path, shown=DOC_TYPES):
     from . import backup, server_settings as ss   # (they import this module as they run)
     settings_file = ss.path()
     try:
-        st = os.stat(settings_file)
+        st = ask(os.stat, settings_file)
         stat = (st.st_mtime_ns, st.st_ctime_ns, st.st_size, st.st_ino)
     except OSError:
         stat = None
     files, key_folders, typed_folders, whole = _own_places(
         config.DATA_DIR, config.DB_PATH, config.KEY_FILE, config.SETUP_CODE_FILE, config.BACKUP_DIR, config.WATCH_KEYS,
         config.WATCH_FILE, config.WATCH_STORE, settings_file, stat)
-    at, data = _real(path), _real(config.DATA_DIR)
-    beside = {os.path.dirname(at), _real(os.path.dirname(path) or ".")}   # where it is, and where it's named
+    at, data = _real(path, ask), _real(config.DATA_DIR, ask)
+    beside = {os.path.dirname(at), _real(os.path.dirname(path) or ".", ask)}   # where it is, and where it's named
     if at in files or beside & key_folders or any(at == r or at.startswith(r + os.sep) for r in whole):
         return True
     if beside & typed_folders and (os.path.splitext(at)[1][1:] not in shown
                                    or any(os.path.basename(p).startswith(".") for p in (at, path))):
         return True
-    backups = _real(config.BACKUP_DIR) + os.sep
+    backups = _real(config.BACKUP_DIR, ask) + os.sep
     if at.startswith(backups):
         first = at[len(backups):].split(os.sep)[0]
         if (backup.NAME.match(first.removesuffix(".part"))
                 or first.startswith((backup.SNAPSHOT, backup.CHECKING, backup.OFFSITE_WORK))):
             return True
-    if backup._is_database(path):
+    if backup._is_database(path, ask(backup._database_files)):
         return True
     if not at.startswith(data + os.sep):
         return False
@@ -129,20 +139,20 @@ def _installs_own(path, shown=DOC_TYPES):
                               or any(x.startswith(".") for x in folders))   # (.deleting-... among them)
 
 
-def _in_a_place(pid, path):
+def _in_a_place(pid, path, ask=_now):
     """Whether path is where documents are kept: the profile's own folder, and, but for the install's own files
     (_installs_own), the setup build, the record exports or an older install's www/files*/ (resolve_document). A phone
     keeps them in other folders of its data folder too. None for one of the install's own."""
-    if _inside(path, profile_dir(pid)):
+    if _inside(path, profile_dir(pid), ask):
         return True
-    if _installs_own(path):
+    if _installs_own(path, ask=ask):
         return None
     roots = [config.BUILD_DIR, config.RECORDS_DIR]
     with contextlib.suppress(OSError):
-        roots += [os.path.join(config.LEGACY_WWW, n) for n in os.listdir(config.LEGACY_WWW) if n.startswith("files")]
-    if any(_inside(path, r) for r in roots):
+        roots += [os.path.join(config.LEGACY_WWW, n) for n in ask(os.listdir, config.LEGACY_WWW) if n.startswith("files")]
+    if any(_inside(path, r, ask) for r in roots):
         return True
-    data, real = os.path.realpath(config.DATA_DIR), os.path.realpath(path)
+    data, real = ask(os.path.realpath, config.DATA_DIR), ask(os.path.realpath, path)
     return config.PHONE and real.startswith(data + os.sep) and os.sep in real[len(data) + 1:]
 
 
@@ -229,19 +239,19 @@ def note_outside_documents(db):
             dbm.meta_set(db, ASIDE, json.dumps(left) if left else None)
 
 
-def kept_document(db, pid, path, listed=None):
+def kept_document(db, pid, path, listed=None, ask=_now):
     """path, where a document of profile pid is stored, if it's in a place documents are kept (_in_a_place), or listed
     for that profile under OUTSIDE (or in listed, in its stead) and not the install's own. Else "", which no file is at:
     every reader of documents.path that opens the file asks here first."""
     if not isinstance(path, str) or not os.path.isabs(path) or "\0" in path:
         return ""
-    place = _in_a_place(pid, path)
+    place = _in_a_place(pid, path, ask)
     if place:
         return path
     if place is None:   # the install's own, listed or not
         return ""
     if listed is None:
-        listed = outside_documents(db) or ()
+        listed = ask(outside_documents, db) or ()
     return path if (pid, path) in listed else ""
 
 
@@ -255,9 +265,9 @@ def unloaded_documents(db, listed):
     return n, sorted(folders)
 
 
-def document_path(db, pid, sealed):
+def document_path(db, pid, sealed, ask=_now):
     """kept_document of the path as its row has it, sealed."""
-    return kept_document(db, pid, crypto.dec(sealed))
+    return kept_document(db, pid, crypto.dec(sealed), ask=ask)
 
 
 def resolve_document(url, base_dir):

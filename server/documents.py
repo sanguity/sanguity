@@ -218,12 +218,12 @@ def listing(db, pid):
         for r in db.execute("""SELECT d.id, d.ext, d.path, d.rules_run, t.state, t.tries, t.pages FROM documents d
                                LEFT JOIN document_text t ON t.doc_id = d.id WHERE d.profile_id=?""", (pid,)):
             rows[r["id"]] = r
-    out, why = [], doc_add.why_not(db, pid, doc_list)
+    out, why, ask = [], doc_add.why_not(db, pid, doc_list), prof.one_look()
     for doc, x in doc_list.items():
         r = rows.get(doc)
         if r is None:
             continue
-        path = prof.document_path(db, pid, r["path"])
+        path = prof.document_path(db, pid, r["path"], ask)
         text = ocr.text_state(r["ext"], r["state"], r["tries"])
         out.append({"doc": doc, "events": x["events"], "kind": x["kind"], "cat": x["cat"], "ext": r["ext"],
                     "pages": r["pages"], "text": text,

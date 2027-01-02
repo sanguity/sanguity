@@ -319,13 +319,14 @@ def _database_files():
     return out
 
 
-def _is_database(path):
-    """Whether path is one of them, by a link or a hard link too. A backup doesn't open such a file."""
+def _is_database(path, files=None):
+    """Whether path is one of them (files, where they were just asked for), by a link or a hard link too. A backup doesn't
+    open such a file."""
     try:
         st = os.stat(path)
     except OSError:
         return False
-    return (st.st_dev, st.st_ino) in _database_files()
+    return (st.st_dev, st.st_ino) in (_database_files() if files is None else files)
 
 
 def _watch_slots(store=None):
