@@ -314,6 +314,16 @@ impl Desk {
         Ok(self.load(r, p, &self.ctx(c))?.map(|loaded| loaded.rows))
     }
 
+    /// The profile's opened rows of `tables` alone, as `r` has them
+    pub(crate) fn rows_of(
+        &self,
+        r: &Read<'_>,
+        p: ProfileId,
+        tables: &[&str],
+    ) -> Result<Rows, ActionError> {
+        load::tables(r, self.store.keys(), p.0, tables, self.most_built).map_err(unloaded)
+    }
+
     /// What reads a stranger's file
     pub(crate) fn helper(&self) -> &dyn Helper {
         &*self.helper
