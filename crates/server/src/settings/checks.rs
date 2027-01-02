@@ -3,6 +3,7 @@
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt;
+use std::path::Path;
 
 use pycompat::json::{Int, Value};
 
@@ -127,6 +128,11 @@ impl fmt::Debug for Plain {
 }
 
 impl Check {
+    /// The value as it is kept. `data` is the data folder
+    pub fn check(&self, _value: &Value, _data: &Path) -> Result<Plain, Refused> {
+        Err("".into())
+    }
+
     /// The least and the most of a number
     pub fn bounds(&self) -> Option<(i64, i64)> {
         match self {
