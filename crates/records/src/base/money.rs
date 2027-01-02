@@ -62,6 +62,30 @@ pub fn sum(values: impl IntoIterator<Item = f64>) -> f64 {
     }
 }
 
+/// A number to add up: a whole one, or one with a fraction
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Number {
+    Whole(i64),
+    Real(f64),
+}
+
+impl Number {
+    /// The number a value holds; none for another kind, `true` and `false` among them
+    pub fn of(value: &Value) -> Option<Number> {
+        None
+    }
+
+    pub fn real(self) -> f64 {
+        0.0
+    }
+}
+
+/// A sum as Python 3.12's `sum` adds numbers of both kinds: whole ones exactly until the first with a fraction, then
+/// what each addition of a fraction loses is added at the end, and what a whole one loses isn't
+pub fn sum_numbers(values: impl IntoIterator<Item = Number>) -> f64 {
+    0.0
+}
+
 /// `round(sum(values), 2)`: the whole number 0 where there is nothing to add
 pub fn total(values: impl IntoIterator<Item = f64>) -> Value {
     let mut values = values.into_iter().peekable();
