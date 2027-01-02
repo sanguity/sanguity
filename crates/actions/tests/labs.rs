@@ -7,17 +7,21 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use actions::labs::names::{self, Change, New};
+use actions::labs::{same, units};
 use actions::{ActionError, By, Call, Denied, Desk, Heard, Kind};
 use pycompat::date::{Date, DateTime, Offset};
 use pycompat::json::{Int, Object, Options, Style, Value};
 use pycompat::zone::Zone;
 use records::Edition;
+use records::keys::marks::look;
+use records::keys::names::name_norm;
+use records::keys::source;
 use records::review::labs::Match;
 use store::activity::System;
 use store::raw;
 use store::rows::labs::Hashed;
 use store::rows::people::Role;
-use store::rows::records::{labmap_changes, labmaps};
+use store::rows::records::{labmap_changes, labmaps, same_results, unit_choices};
 use store::rows::{ProfileId, UserId};
 use store::sealed::KeptSpaced;
 use store::tx::{Read, Write};
@@ -326,7 +330,7 @@ fn lab_actions_as_recorded() -> Made<()> {
     let folder =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/recorded/acts/fixes");
     let ran = replay(&fixes::area(), &folder, Edition::Server, "labs-recorded")?;
-    assert!(ran.asked > 45, "{ran:?}");
+    assert!(ran.asked > 80, "{ran:?}");
     Ok(())
 }
 
@@ -423,8 +427,12 @@ fn a_viewer_and_a_stranger_change_nothing() -> Made<()> {
             denied(names::change(d, &c, P, 1, &to))?,
             denied(names::remove(d, &c, P, 1))?,
             denied(names::undo(d, &c, P, 1))?,
+            denied(same::decide(d, &c, P, "", true))?,
+            denied(same::undo(d, &c, P, 1))?,
+            denied(units::choose(d, &c, P, "", units::Chosen::Apart))?,
+            denied(units::undo(d, &c, P, 1))?,
         ];
-        assert_eq!(refused, [why; 4]);
+        assert_eq!(refused, [why; 8]);
     }
     assert_eq!(w.rows()?, before);
     Ok(())
@@ -533,19 +541,32 @@ fn matched(
     }
 }
 
+fn choice<'a>(test: &'a str, code: Option<&'a str>, alias: bool) -> units::Choice<'a> {
+    units::Choice {
+        test,
+        code,
+        unit: "arb'U/mL",
+        alias,
+        to_unit: "mg/dL",
+    }
+}
+
 #[test]
 fn undone_with_its_import_unless_used_since() -> Made<()> {
     let w = with_labs("labs-undone", &[(1, "Glucose", "mg/dL", "")])?;
     let d = &w.desk;
     // what import 1's review made of each: one to go, one used since, and one changed since
-    let maps = w.write(Some(EDITOR), |w, c| {
+    let (maps, chosen) = w.write(Some(EDITOR), |w, c| {
         let all = ["Made one", "Made two", "Made three"];
         let all = all.map(|name| matched(d, c, P, name, None, false));
         assert_eq!(names::remember(w, c, P, &all, 1)?, 3);
         let other = matched(d, c, P, "Made four", None, false);
         assert_eq!(names::remember(w, c, P, &[other], 2)?, 1);
         names::used(w, c, P, &[2])?;
-        Ok(vec![1, 2, 3, 4])
+        let first = units::write(d, w, c, P, &choice("Made one", None, false), Some(1))?;
+        let second = units::write(d, w, c, P, &choice("Made two", None, false), Some(1))?;
+        units::used(w, c, P, &[second])?;
+        Ok((vec![1, 2, 3, 4], [first, second]))
     })??;
     let to = Change {
         target: Some("Glucose"),
@@ -553,14 +574,20 @@ fn undone_with_its_import_unless_used_since() -> Made<()> {
         keep: false,
     };
     names::change(d, &w.call(EDITOR)?, P, 3, &to)?;
-    let gone = w.write(Some(EDITOR), |w, _| names::forget(w, P, 1))??;
-    assert_eq!(gone, 1);
+    let gone = w.write(Some(EDITOR), |w, _| {
+        Ok((names::forget(w, P, 1)?, units::forget(w, P, 1)?))
+    })??;
+    assert_eq!(gone, (1, 1));
     let left: Vec<bool> = maps
         .iter()
         .map(|id| Ok(w.map(Some(P), *id)?.is_some()))
         .collect::<Made<_>>()?;
     assert_eq!(left, [false, true, true, true]);
-    Ok(())
+    read(d, |r| {
+        assert!(unit_choices::get(r, P, chosen[0])?.is_none());
+        assert!(unit_choices::get(r, P, chosen[1])?.is_some());
+        Ok(())
+    })
 }
 
 #[test]
@@ -642,6 +669,175 @@ fn a_confirm_replaces_a_match_still_to_check() -> Made<()> {
     );
     assert_eq!((row.created, &*row.created_name), (AT, "editor"));
     assert_eq!(confirm(true)??, 0);
+    Ok(())
+}
+
+// ------------------------------------------------------------ the same result
+
+#[test]
+fn a_pair_in_either_order_is_one() -> Made<()> {
+    let w = with_labs("labs-pair", &[(1, "Glucose", "mg/dL", "")])?;
+    let d = &w.desk;
+    let say = |keys: (&str, &str), same: bool| {
+        w.write(Some(EDITOR), |w, c| {
+            same::decide_in(d, w, c, P, keys, same, Vec::new())
+        })
+    };
+    let first = say(("b", "a"), true)??;
+    let second = say(("a", "b"), false)??;
+    assert_ne!(first, second);
+    let rows = read(d, |r| {
+        same_results::of_profile(r, P)?.collect::<Result<Vec<_>, _>>()
+    })?;
+    let [row] = rows.as_slice() else {
+        return Err(format!("{} answers", rows.len()).into());
+    };
+    assert_eq!((row.id, row.same), (second, 0));
+    // a result is not said to be itself
+    assert_eq!(words(say(("a", "a"), true)?)?.0, Kind::Failed);
+    Ok(())
+}
+
+/// On a phone the first side that is one names the answer that is taken back; on a server the first is to be one
+#[test]
+fn a_phone_reads_past_a_side_that_is_none() -> Made<()> {
+    for (edition, title) in [(Edition::Phone, r#""Made""#), (Edition::Server, "null")] {
+        let w = with_labs_of("labs-sides", edition, &[(1, "Glucose", "mg/dL", "")], &[])?;
+        let d = &w.desk;
+        let sides = vec![int(5), json(r#"{"name": "Made"}"#)?];
+        let id = w.write(Some(EDITOR), |w, c| {
+            same::decide_in(d, w, c, P, ("a", "b"), true, sides)
+        })??;
+        same::undo(d, &w.call(EDITOR)?, P, id)?;
+        let held = held::held(d)?;
+        let line = held.tables.get("activity").and_then(|rows| rows.last());
+        let detail = object(line.ok_or("a line")?)?.get("detail").map(written);
+        let said = format!(r#"{{"action":"same","title":{title},"undone":true}}"#);
+        assert_eq!(detail, Some(said));
+    }
+    Ok(())
+}
+
+// ------------------------------------------------------------ units
+
+#[test]
+fn a_unit_choice_read_by_name_and_code() -> Made<()> {
+    let code = "1111-1";
+    let labs = [
+        (1, "Madeglobin", "mg/dL", code),
+        (2, "Madeglobin", "arb'U/mL", code),
+        (1, "Otherglobin", "mg/dL", ""),
+        (2, "Otherglobin", "arb'U/mL", ""),
+    ];
+    let w = with_labs("labs-unit-choice", &labs)?;
+    let d = &w.desk;
+    let both = ["Madeglobin (arb'U/mL)", "Otherglobin (arb'U/mL)"];
+    let asked = || -> Made<Vec<String>> {
+        let charted = w.charted(P)?;
+        Ok(charted
+            .into_iter()
+            .filter(|name| name.contains('('))
+            .collect())
+    };
+    let say = |choice: units::Choice<'_>| {
+        w.write(Some(EDITOR), |w, c| {
+            let id = units::write(d, w, c, P, &choice, None)?;
+            w.bump(P)?;
+            Ok(id)
+        })
+    };
+    assert_eq!(asked()?, both);
+    // by its name alone it isn't the one with a code, and by another's name it is none
+    say(choice("Madeglobin", None, true))??;
+    say(choice("Otherglobin", Some(code), true))??;
+    assert_eq!(asked()?, [both[1]]);
+    say(choice("OTHERGLOBIN ", None, true))??;
+    assert!(asked()?.is_empty());
+    Ok(())
+}
+
+/// Waiting for you lists 500, each test and unit once however the unit is written, by name
+#[test]
+fn a_unit_past_those_listed_is_not_waiting() -> Made<()> {
+    for count in [500_u32, 501] {
+        let names: Vec<String> = (1..=count).map(|n| format!("Made {n:03}")).collect();
+        let mut labs: Vec<(i64, &str, &str, &str)> = Vec::new();
+        for name in &names {
+            labs.push((1, name, "mg/dL", ""));
+            labs.push((2, name, "arb'U/mL", ""));
+        }
+        labs.push((3, "Made 001", "ARB'U/ML", ""));
+        let w = with_labs("labs-listed", &labs)?;
+        let (d, c) = (&w.desk, w.call(EDITOR)?);
+        let last = names.last().ok_or("a name")?;
+        let named = format!("name:{}", name_norm(last));
+        let parts = [named.as_str(), "arb'u/ml", last].map(source::Field::Text);
+        let reference = look(d.ctx(&c).pepper, "unit", &parts);
+        let done = units::choose(d, &c, P, &reference, units::Chosen::Apart);
+        if count == 500 {
+            done?;
+        } else {
+            assert_eq!(words(done)?.0, Kind::Conflict);
+        }
+    }
+    Ok(())
+}
+
+/// A test charted by its code under two names has one choice for a unit, and two without
+#[test]
+fn a_choice_by_code_is_for_every_name_of_it() -> Made<()> {
+    let w = with_labs("labs-by-code", &[(1, "Glucose", "mg/dL", "")])?;
+    let d = &w.desk;
+    let (one, two, three, four) = w.write(Some(EDITOR), |w, c| {
+        Ok((
+            units::write(d, w, c, P, &choice("Made", Some("1111-1"), false), None)?,
+            units::write(d, w, c, P, &choice("Another", Some(" 1111-1 "), true), None)?,
+            units::write(d, w, c, P, &choice("Made", None, false), None)?,
+            units::write(d, w, c, P, &choice("Another", Some("  "), false), None)?,
+        ))
+    })??;
+    assert_eq!(one, two);
+    assert!(one != three && three != four && one != four);
+    Ok(())
+}
+
+#[test]
+fn a_unit_choice_is_changed_in_place() -> Made<()> {
+    let mut w = with_labs("labs-unit-again", &[(1, "Glucose", "mg/dL", "")])?;
+    let say = |w: &World, alias: bool, import: i64| -> Made<i64> {
+        let id = w.write(Some(EDITOR), |w_, c| {
+            let id = units::write(
+                &w.desk,
+                w_,
+                c,
+                P,
+                &choice("Made", None, alias),
+                Some(import),
+            )?;
+            units::used(w_, c, P, &[id])?;
+            Ok(id)
+        })??;
+        Ok(id)
+    };
+    let first = say(&w, false, 1)?;
+    w.at += 60;
+    // made again by another import's review: it is that one's, and used by none since
+    let again = w.write(Some(EDITOR), |w_, c| {
+        units::write(&w.desk, w_, c, P, &choice("made", None, true), Some(2))
+    })??;
+    assert_eq!(again, first);
+    let row = read(&w.desk, |r| unit_choices::get(r, P, first))?.ok_or("the choice")?;
+    assert_eq!((row.import_id, row.used), (Some(2), 0));
+    assert_eq!((row.created, row.changed), (AT, Some(AT + 60)));
+    assert_eq!((row.created_by, row.changed_by), (Some(2), Some(2)));
+    let value = row
+        .value
+        .open(w.desk.store().keys())
+        .map_err(|_| "a value")?;
+    assert_eq!(
+        written(&value.0),
+        r#"{"test":"made","unit":"arb'U/mL","loinc":null,"choice":"alias","to_unit":"mg/dL","by":"editor"}"#
+    );
     Ok(())
 }
 
@@ -785,5 +981,19 @@ fn what_can_t_be_read_is_not_written_over() -> Made<()> {
     let w = with_labs("labs-unread-series", &labs)?;
     spoil(&w, "series", 3, "body")?;
     assert!(unreadable(names::add(&w.desk, &w.call(EDITOR)?, P, &add)));
+    // an answer and a choice
+    let w = with_labs("labs-unread-rest", &labs)?;
+    let d = &w.desk;
+    let (answer, chosen) = w.write(Some(EDITOR), |w, c| {
+        Ok((
+            same::decide_in(d, w, c, P, ("a", "b"), true, Vec::new())?,
+            units::write(d, w, c, P, &choice("Made", None, false), None)?,
+        ))
+    })??;
+    spoil(&w, "same_results", answer, "value")?;
+    spoil(&w, "unit_choices", chosen, "value")?;
+    let c = w.call(EDITOR)?;
+    assert!(unreadable(same::undo(d, &c, P, answer)));
+    assert!(unreadable(units::undo(d, &c, P, chosen)));
     Ok(())
 }

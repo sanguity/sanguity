@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use actions::labs::names::{self, Matched};
+use actions::labs::{same, units};
 use actions::{ActionError, Done, Kind, Said};
 use pycompat::json::{Int, Object, Value};
 use store::rows::ProfileId;
@@ -28,10 +29,6 @@ const NOT_YET: &[(&str, &str)] = &[
     ("POST look/marks", WAITING),
     ("DELETE look/marks/{}", WAITING),
     ("POST look/dates", WAITING),
-    ("POST same", "the same result"),
-    ("DELETE same/{}", "the same result"),
-    ("POST look/units", "units"),
-    ("DELETE look/units/{}", "units"),
     ("GET labmaps", "the page that lists the matches, a read"),
     ("POST uploads", IMPORTS),
     ("PUT uploads/{}/files", IMPORTS),
@@ -54,11 +51,20 @@ const DOES: &[(&str, Does)] = &[
     ("PATCH /api/labmaps/{}", change_every),
     ("DELETE /api/labmaps/{}", remove_every),
     ("POST /api/labmaps/undo/{}", undo_every),
+    ("POST same", decide),
+    ("DELETE same/{}", undecide),
+    ("POST look/units", choose),
+    ("DELETE look/units/{}", unchoose),
 ];
 
 const SHAPE: &str = "the route refuses a field that isn't its type or is too long";
 
-const ROUTES: &[(&str, &str)] = &[("acts/shapes step 5", SHAPE), ("acts/shapes step 6", SHAPE)];
+const ROUTES: &[(&str, &str)] = &[
+    ("acts/shapes step 4", SHAPE),
+    ("acts/shapes step 5", SHAPE),
+    ("acts/shapes step 6", SHAPE),
+    ("acts/shapes step 8", SHAPE),
+];
 
 pub fn area() -> Area<'static> {
     Area {
@@ -67,6 +73,10 @@ pub fn area() -> Area<'static> {
         routes: ROUTES,
         ..Area::new(|| Arc::new(Refusing))
     }
+}
+
+fn text(s: &str) -> Value {
+    Value::Str(s.to_owned())
 }
 
 fn int(n: i64) -> Value {
@@ -212,5 +222,50 @@ fn remove_every(at: &mut At<'_>) -> Result<Reply, ActionError> {
 fn undo_every(at: &mut At<'_>) -> Result<Reply, ActionError> {
     let from = from(at).ok_or_else(failed)?;
     names::undo_every(at.desk, &at.call, from, id_of(at)?)?;
+    Ok(Reply::json(200, Value::Object(ok())))
+}
+
+fn decide(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let body = sent(at);
+    let reference = word(&body, "ref").unwrap_or_default();
+    let is = flag(&body, "same", true);
+    let done = same::decide(at.desk, &at.call, at.profile, reference, is)?;
+    with_records(at, 201, &done, Object::from([("id", int(done.value))]))
+}
+
+fn undecide(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let done = same::undo(at.desk, &at.call, at.profile, id_of(at)?)?;
+    with_records(at, 200, &done, ok())
+}
+
+/// A choice as its request sends it, and as its route answers it
+pub fn chosen(body: &Object) -> units::Chosen<'_> {
+    match word(body, "choice") {
+        Some("alias") => units::Chosen::Alias,
+        Some("other") => units::Chosen::Other(word(body, "target").unwrap_or_default()),
+        _ => units::Chosen::Apart,
+    }
+}
+
+pub fn made(done: units::Made, body: &Object) -> Object {
+    let mut answer = match done {
+        units::Made::Kept(id) => Object::from([("id", int(id))]),
+        units::Made::Matched { change, results } => {
+            Object::from([("change", int(change)), ("results", int(results))])
+        }
+    };
+    answer.insert("choice", text(word(body, "choice").unwrap_or_default()));
+    answer
+}
+
+fn choose(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let body = sent(at);
+    let reference = word(&body, "ref").unwrap_or_default();
+    let done = units::choose(at.desk, &at.call, at.profile, reference, chosen(&body))?;
+    Ok(Reply::json(201, Value::Object(made(done.value, &body))))
+}
+
+fn unchoose(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    units::undo(at.desk, &at.call, at.profile, id_of(at)?)?;
     Ok(Reply::json(200, Value::Object(ok())))
 }
