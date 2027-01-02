@@ -8,7 +8,7 @@ pub mod units;
 use pycompat::json::{Int, Object, Value};
 use store::rows::ProfileId;
 use store::rows::people::Role;
-use store::sealed::Sealed;
+use store::sealed::{Kept, Sealed};
 use store::tx::{Read, Write};
 
 use crate::call::{By, Call};
@@ -55,6 +55,15 @@ fn who<'a>(c: &Call<'a>) -> (Option<i64>, Option<&'a str>) {
     match c.by {
         By::Person { user, name, .. } => (Some(user.0), Some(name)),
         By::Program(_) | By::Removed { .. } => (None, None),
+    }
+}
+
+/// What is sealed there, where it is an object; anything else says nothing. One that can't be opened is no answer
+fn opened(r: &Read<'_>, sealed: &Sealed<Kept>) -> Result<Object, ActionError> {
+    match r.open(sealed) {
+        Ok(Kept(Value::Object(map))) => Ok(map),
+        Ok(_) => Ok(Object::new()),
+        Err(_) => Err(ActionError::Unreadable),
     }
 }
 
