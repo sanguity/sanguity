@@ -2,10 +2,11 @@
 //! tests/test_server_settings.py holds the Python to)
 
 use std::fs;
-use std::os::unix::fs::symlink;
+use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 
 use pycompat::json::{self, Options, Style, Value};
+use server::receiver_file::write_settings;
 use server::settings::certificate::{Cert, MOST_PEM, certificate, https_files, sharing_warning};
 use server::settings::checks::{
     Check, Plain, Refused, Values, local_host, names_cover, proxies_cover, trusts_everyone,
@@ -997,4 +998,43 @@ fn built_in_https_needs_both_files() {
             PathBuf::from("/made-up/data/tls/k.pem")
         ))
     );
+}
+
+fn mode(path: &Path) -> Made<u32> {
+    Ok(fs::metadata(path)?.permissions().mode() & 0o777)
+}
+
+#[test]
+fn the_receiver_is_given_its_own_settings() {
+    let folder = scratch("receiver").unwrap();
+    let file = folder.join("receiver-settings.json");
+    for row in rows("f") {
+        let given = values(row[1]).unwrap();
+        fs::remove_file(&file).unwrap_or_default();
+        assert_eq!(write_settings(&folder, &given), Ok(true));
+        let found = fs::read_to_string(&file).map_or(Value::Null, Value::Str);
+        assert_eq!(written(&found), row[2], "{row:?}");
+    }
+    assert_eq!(mode(&file).unwrap(), 0o600);
+    // what it holds already, as Python compares it, is left as it is
+    let given = values(r#"{"SLOT_GRACE_DAYS": 9, "TZ": "Europe/Paris"}"#).unwrap();
+    for (held, left) in [
+        (r#"{"TZ": "Europe/Paris",   "SLOT_GRACE_DAYS": 9.0}"#, true),
+        (r#"{"TZ": "Europe/Paris", "SLOT_GRACE_DAYS": 8}"#, false),
+        (r#"{"TZ": "Europe/Paris", "SLOT_GRACE_DAYS": "9"}"#, false),
+        (r#"{"TZ": "Europe/Paris"}"#, false),
+        (
+            r#"{"TZ": "Europe/Paris", "SLOT_GRACE_DAYS": 9, "MORE": 1}"#,
+            false,
+        ),
+        ("[]", false),
+        ("{broken", false),
+    ] {
+        fs::write(&file, held).unwrap();
+        assert_eq!(write_settings(&folder, &given), Ok(true));
+        let now = fs::read_to_string(&file).unwrap();
+        assert_eq!(now == held, left, "{held}");
+    }
+    assert_eq!(write_settings(&folder.join("none"), &given), Ok(false));
+    assert!(!folder.join("none").exists());
 }
