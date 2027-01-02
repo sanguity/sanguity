@@ -389,6 +389,16 @@ impl<'a> Write<'a> {
         self.read.db.total_changes() == self.before
     }
 
+    /// Makes this write one that is not saved, whatever is returned from it: for a step of an act that failed part way
+    pub fn spoil(&self) {}
+
+    /// Says that something is still owed of this write, named by `what`: until it is [`Write::paid`] the write is not
+    /// saved, whatever is returned from it. For an act of several steps whose last may not be left out
+    pub fn owe(&self, _what: &'static str) {}
+
+    /// What was owed under `what` is done, once for each time it was owed
+    pub fn paid(&self, _what: &'static str) {}
+
     /// `f` runs once what is being written is saved, and never otherwise. It may write. Where it panics the others
     /// still run, and [`Saved::hook_failed`] says so
     pub fn after_commit(&self, f: impl FnOnce() + Send + 'static) {

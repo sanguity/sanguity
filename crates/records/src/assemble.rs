@@ -495,7 +495,7 @@ const PHONE_TITLES: [(&str, &str); 16] = [
 const DOCUMENTS: &str = "documents";
 
 /// What the page calls an import's source: the importer's name, or how the records got there
-fn label<'a>(format: &'a str, origin: &str, edition: Edition) -> &'a str {
+pub fn source_label<'a>(format: &'a str, origin: &str, edition: Edition) -> &'a str {
     let named = |names: &[(&str, &'static str)], key: &str| {
         names.iter().find(|(k, _)| *k == key).map(|&(_, v)| v)
     };
@@ -523,7 +523,7 @@ fn source(import: &ImportRow, edition: Edition) -> Value {
     let mut map = Map::new();
     map.insert(
         "label",
-        text(label(&import.format, &import.origin, edition)),
+        text(source_label(&import.format, &import.origin, edition)),
     );
     map.insert("origin", text(&import.origin));
     map.insert("format", text(&import.format));

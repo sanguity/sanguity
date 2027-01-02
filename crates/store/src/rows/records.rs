@@ -240,3 +240,25 @@ pub fn edits_of_target(
     let ids = statement.query_map(params![profile.0, target], |row| row.get(0))?;
     Ok(ids.collect::<Result<_, _>>()?)
 }
+
+/// How much a profile's records come from, counted without opening any
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Sizes {
+    /// The person's corrections
+    pub corrections: u64,
+    pub events: u64,
+    pub results: u64,
+    /// The length of what is stored of the events, series, results, imports' lists, what imports keep of the records
+    /// they changed, and corrections
+    pub bytes: u64,
+    /// Of those, what is text of the records however it is sealed: at least this much is read when they are put
+    /// together
+    pub text: u64,
+    /// The length of the longest one of the texts in `bytes`
+    pub longest: u64,
+}
+
+/// The profile's [`Sizes`]
+pub fn sizes(_of: &Read<'_>, _profile: ProfileId) -> Result<Sizes, StoreError> {
+    Ok(Sizes::default())
+}

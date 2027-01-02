@@ -17,6 +17,8 @@ vault.workspace = true
 zeroize.workspace = true
 
 [dev-dependencies]
+# the tables of 0.4.2's answers are packed
+flate2.workspace = true
 # tests/common: a recording's rows are put into a store and read back as they are stored
 store = { path = "../store", features = ["fuzzing"] }
 

@@ -13,7 +13,7 @@ pub mod watch;
 use store::rows::UserId;
 
 pub use archive::{Loaded, load_archive, load_folder};
-pub use changed::rename;
+pub use changed::{Renamed, rename};
 pub use undo::{Undone, undo};
 
 /// The stored key of the notice that tells `user` of an import's new records

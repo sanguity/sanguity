@@ -245,7 +245,7 @@ impl LabNames {
     }
 
     /// The lab a learned spelling, in lower case, is of
-    pub(super) fn learned(&self, lowered: &str) -> Option<&str> {
+    pub fn learned(&self, lowered: &str) -> Option<&str> {
         self.learned.get(lowered).map(String::as_str)
     }
 

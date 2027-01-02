@@ -41,7 +41,7 @@ fn kept_profiles(edition: Edition) -> usize {
 }
 
 /// What is said where a profile's rows come to more than a load builds
-const TOO_LARGE: &str = "This profile's records are too large to read.";
+pub(crate) const TOO_LARGE: &str = "This profile's records are too large to read.";
 
 /// What the server's environment says that settings depend on
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -218,7 +218,7 @@ pub struct Desk {
     store: Store,
     kept: KeptRecords,
     pepper: Pepper,
-    shelf: Shelf,
+    pub(crate) shelf: Shelf,
     pub(crate) edition: Edition,
     pub(crate) demo: bool,
     limits: Mutex<UploadLimits>,
@@ -240,7 +240,7 @@ pub struct Desk {
     receiver: Option<PathBuf>,
     summary: Option<PathBuf>,
     /// The most a load of one profile's rows builds
-    most_built: usize,
+    pub(crate) most_built: usize,
 }
 
 /// The records and the opened rows of one moment
@@ -468,6 +468,11 @@ impl Desk {
     pub(crate) fn room(&self) -> io::Result<Space> {
         let rooms = *self.rooms.lock().unwrap_or_else(PoisonError::into_inner);
         rooms(self.store.folder().data())
+    }
+
+    /// For the keyed hashes rows are found by
+    pub(crate) fn pepper(&self) -> &Pepper {
+        &self.pepper
     }
 
     /// What reads a stranger's file

@@ -461,7 +461,7 @@ pub(super) fn result_rows(d: &Value) -> impl Iterator<Item = (usize, &[Value])> 
 }
 
 /// Row `r` of a result event as the record it is: the event's key, and the row's own record's
-pub(super) fn row_record(
+pub fn row_record(
     event_key: Option<&Value>,
     detail: &Value,
     r: usize,

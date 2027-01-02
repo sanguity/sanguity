@@ -28,7 +28,7 @@ pub const SIMILAR: f64 = 0.82;
 const COMPARED: usize = 200;
 
 /// The marks on a series worked out each time the records are put together: never read from a stored one
-const WORKED_OUT: [&str; 14] = [
+pub const WORKED_OUT: [&str; 14] = [
     "same",
     "apart",
     "unlisted",

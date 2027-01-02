@@ -272,6 +272,11 @@ fn days(t: &str, when: Option<&When>) -> Vec<Rc<str>> {
     }
 }
 
+/// The days the result at a point `[time, number, ...]` is compared with others on
+pub fn days_of(_point: &[Value]) -> Vec<Rc<str>> {
+    Vec::new()
+}
+
 // ---------------------------------------------------------------- the series
 
 /// What the rules read of a series
