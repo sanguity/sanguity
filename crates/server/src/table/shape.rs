@@ -13,7 +13,7 @@ use std::str::{self, Chars};
 use pycompat::json::{self, Int, Kind, Object, Options, Value};
 use pycompat::{float_repr, repr, text};
 
-use super::{Ids, Route};
+use super::{Ids, Route, shapes};
 use crate::fail::{Fail, Wrong};
 use crate::http::req::Query;
 
@@ -658,8 +658,19 @@ fn has_lost(value: &Value) -> bool {
 /// All of a request held to its route, or everything that is wrong with it: of its path first, then of its query, then of
 /// its body. Path and query give the whole number or the text that was made of each value
 pub fn ask(route: &Route, ids: &Ids, query: &Query, came: Came) -> Result<Held, Fail> {
-    let _ = (route, ids, query, came); // weakened: only names it
-    Err(Fail::later())
+    let mut holder = Holder::default();
+    let template = shapes::path(route.at.1);
+    let path = holder.texts(&template, "path", |name| ids.get(name));
+    let query = holder.texts(shapes::query(route.at), "query", |name| asked(query, name));
+    let sent = match route.shape {
+        Some(shape) => holder.body(shape, came),
+        None => Some(Value::Null),
+    };
+    holder.end(Held {
+        path,
+        query,
+        sent: sent.unwrap_or(Value::Null),
+    })
 }
 
 /// A JSON body held to its shape: what it was made into, or every error in it

@@ -1,6 +1,6 @@
 //! Import jobs
 
-use crate::table::{Body, Of, Route, later};
+use crate::table::{Body, Of, Route, later, shapes};
 use crate::workers::Worker;
 
 /// What this area holds while the server runs
@@ -18,13 +18,13 @@ pub(crate) const ROUTES: &[Route] = &[
     row!(Get "/api/profiles/{pid}/jobs/{jid}": User, EDITOR, Of::Path, None;
         Hidden Allow Hidden; Body::None, &[], None, later, false),
     row!(Post "/api/profiles/{pid}/jobs/{jid}/confirm": User, EDITOR, Of::Path, None;
-        Hidden ReadOnly Hidden; Body::Json, &[], None, later, false),
+        Hidden ReadOnly Hidden; Body::Json, &[], Some(&shapes::CONFIRM_OR_NONE), later, false),
     row!(Post "/api/profiles/{pid}/jobs/{jid}/discard": User, EDITOR, Of::Path, None;
         Hidden ReadOnly Hidden; Body::None, &[], None, later, false),
     row!(Post "/api/profiles/{pid}/jobs/{jid}/reread": User, EDITOR, Of::Path, None;
-        Hidden ReadOnly Hidden; Body::Json, &[], None, later, false),
+        Hidden ReadOnly Hidden; Body::Json, &[], Some(&shapes::REREAD), later, false),
     row!(Post "/api/profiles/{pid}/jobs/{jid}/scan": User, EDITOR, Of::Path, None;
-        Hidden ReadOnly Hidden; Body::Json, &[], None, later, false),
+        Hidden ReadOnly Hidden; Body::Json, &[], Some(&shapes::ONLY_SCAN_DECISION), later, false),
     row!(Get "/api/profiles/{pid}/jobs/{jid}/scan/page/{n}": User, EDITOR, Of::Path, None;
         Hidden Allow Hidden; Body::None, &[], None, later, false),
 ];

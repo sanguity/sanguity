@@ -1,6 +1,6 @@
 //! Lab names
 
-use crate::table::{Body, Of, Route, later};
+use crate::table::{Body, Of, Route, later, shapes};
 use crate::workers::Worker;
 
 /// What this area holds while the server runs
@@ -22,17 +22,17 @@ pub(crate) const ROUTES: &[Route] = &[
     row!(Post "/api/labmaps/undo/{cid}": Admin, VIEWER, Of::Query("profile"), None;
         Hidden ReadOnly Hidden; Body::None, &[], None, later, false),
     row!(Patch "/api/labmaps/{mid}": Admin, VIEWER, Of::Query("profile"), None;
-        Hidden ReadOnly Hidden; Body::Json, &[], None, later, false),
+        Hidden ReadOnly Hidden; Body::Json, &[], Some(&shapes::CHANGE), later, false),
     row!(Delete "/api/labmaps/{mid}": Admin, VIEWER, Of::Query("profile"), None;
         Hidden ReadOnly Hidden; Body::None, &[], None, later, false),
     row!(Get "/api/profiles/{pid}/labmaps": User, VIEWER, Of::Path, None;
         Allow Allow Hidden; Body::None, &[], None, later, false),
     row!(Post "/api/profiles/{pid}/labmaps": User, EDITOR, Of::Path, None;
-        Hidden ReadOnly Hidden; Body::Json, &[], None, later, false),
+        Hidden ReadOnly Hidden; Body::Json, &[], Some(&shapes::NEW_MATCH), later, false),
     row!(Post "/api/profiles/{pid}/labmaps/undo/{cid}": User, EDITOR, Of::Path, None;
         Hidden ReadOnly Hidden; Body::None, &[], None, later, false),
     row!(Patch "/api/profiles/{pid}/labmaps/{mid}": User, EDITOR, Of::Path, None;
-        Hidden ReadOnly Hidden; Body::Json, &[], None, later, false),
+        Hidden ReadOnly Hidden; Body::Json, &[], Some(&shapes::OWN_CHANGE), later, false),
     row!(Delete "/api/profiles/{pid}/labmaps/{mid}": User, EDITOR, Of::Path, None;
         Hidden ReadOnly Hidden; Body::None, &[], None, later, false),
 ];

@@ -1,6 +1,6 @@
 //! Documents
 
-use crate::table::{Body, Of, Route, later};
+use crate::table::{Body, Of, Route, later, shapes};
 use crate::workers::Worker;
 
 /// What this area holds while the server runs
@@ -18,9 +18,9 @@ pub(crate) const ROUTES: &[Route] = &[
     row!(Get "/api/profiles/{pid}/documents": User, VIEWER, Of::Path, None;
         Allow Allow Hidden; Body::None, &[], None, later, false),
     row!(Post "/api/profiles/{pid}/documents/add": User, EDITOR, Of::Path, None;
-        Hidden ReadOnly Hidden; Body::Json, &[], None, later, false),
+        Hidden ReadOnly Hidden; Body::Json, &[], Some(&shapes::ADD_BODY), later, false),
     row!(Post "/api/profiles/{pid}/documents/search": User, VIEWER, Of::Path, None;
-        Preview ReadOnly Hidden; Body::Json, &[], None, later, false),
+        Preview ReadOnly Hidden; Body::Json, &[], Some(&shapes::QUERY), later, false),
     row!(Get "/api/profiles/{pid}/documents/{doc}": User, VIEWER, Of::Path, None;
         Allow Allow Hidden; Body::None, &[], None, later, false),
     row!(Head "/api/profiles/{pid}/documents/{doc}": User, VIEWER, Of::Path, None;
