@@ -70,12 +70,12 @@ UNREACHED = {
         "insurance.set_photo: raise InsuranceError(\"A card has a front and a back.\", 404)",
     ),
     "the entry was just read in the same transaction": (
-        "routes_journal.change_entry: raise HTTPException(404, \"No such journal entry.\")",
+        "routes_journal.change_entry: raise HTTPException(404, \"No such journal entry.\") (2)",
     ),
     "a known gap: text recognition is off where this is recorded, so neither what a card's reading writes (an activity "
     "line, {\"change\": \"read\"}) nor these four refusals of it are recorded": (
         "routes_insurance.read: raise photos.too_big()",
-        "routes_insurance.read: raise photos.too_big()",
+        "routes_insurance.read: raise photos.too_big() (2)",
         "routes_insurance.read: raise photos.PhotoError(\"That file is empty.\")",
         "routes_insurance.read: raise HTTPException(getattr(x, \"status\", 400), str(x) if hasattr(x, \"status\") else \"Send the photo as the request body.\")",
     ),

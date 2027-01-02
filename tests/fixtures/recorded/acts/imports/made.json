@@ -1,0 +1,77 @@
+{
+ "format": 1,
+ "code": {
+  "digest": "sha256:5d01dfcc101c5b5d0023f7b69061b2891494e25ee49c65cdbf85498ae7d97475"
+ },
+ "python": "3.12.16",
+ "sqlite": "3.40.1",
+ "unicode": "15.0.0",
+ "pypdf": "7.4.1",
+ "cases": {
+  "acts/records": [
+   "rows",
+   "acts"
+  ],
+  "acts/money": [
+   "rows",
+   "acts"
+  ],
+  "acts/again": [
+   "rows",
+   "acts"
+  ],
+  "acts/changed": [
+   "rows",
+   "acts"
+  ],
+  "acts/export": [
+   "rows",
+   "acts"
+  ],
+  "acts/aside": [
+   "rows",
+   "acts"
+  ],
+  "acts/answers": [
+   "rows",
+   "acts"
+  ],
+  "acts/states": [
+   "rows",
+   "acts"
+  ],
+  "acts/stops": [
+   "rows",
+   "acts"
+  ],
+  "acts/zips": [
+   "rows",
+   "acts"
+  ],
+  "acts/disk": [
+   "rows",
+   "acts"
+  ],
+  "acts/rebuild": [
+   "rows",
+   "acts"
+  ],
+  "acts/units": [
+   "rows",
+   "acts"
+  ],
+  "acts/brought": [
+   "rows",
+   "acts"
+  ],
+  "acts/receipts": [
+   "rows",
+   "acts"
+  ],
+  "acts/scan": [
+   "rows",
+   "acts"
+  ]
+ },
+ "done": true
+}

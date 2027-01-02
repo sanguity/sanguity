@@ -9,8 +9,9 @@ An area's cases are cases/acts_<NAME>.py's acts_cases(). Each runs in a process 
 writes <out>/acts/<case>/: rows.json, the profile before the first step, as the rows layer writes it; acts.json, each
 step in order; and case.json, as record.py's. --lines notes, for each case, the lines of the server's files that ran.
 Exit 0: everything was recorded; 1: something failed; 2: nothing recorded."""
-import argparse, asyncio, base64, concurrent.futures, contextlib, fnmatch, importlib, json, os, secrets, shutil
-import subprocess, sys, tempfile, types
+import argparse, asyncio, base64, concurrent.futures, contextlib, datetime, fnmatch, hashlib, importlib, json, os, re
+import secrets, shutil, subprocess, sys, tempfile, types
+from json.encoder import encode_basestring_ascii
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [p for p in (HERE, os.path.dirname(HERE)) if p not in sys.path]
@@ -32,6 +33,10 @@ UNSAID = ("content-length", "date")
 # it has; before that every list is written whole
 LONG, ENDS = 60, 3
 CLIENT = ("127.0.0.1", 50000)
+# the headers nearly every answer of the API carries, which a step doesn't repeat
+USUAL = {"cache-control": "no-store", "content-disposition": 'attachment; filename="api.json"',
+         "referrer-policy": "no-referrer", "x-content-type-options": "nosniff",
+         "x-frame-options": "DENY", "x-robots-tag": "noindex, nofollow"}
 
 
 def body_bytes(body):
@@ -64,16 +69,75 @@ def headers_kept(said):
     return out
 
 
-def shortened(value):
-    """value with each list longer than LONG written {"list_of": how many, "first": [...], "last": [...]}: an answer
-    that carries every record a profile may keep."""
+def digest(value, random=(), work=""):
+    """The hash that stands beside what a recording leaves out: the SHA-256, in hex, of value in the canonical form
+    (canon.dumps), the work folder as <data> and each value of random numbered by its first appearance in this text
+    (canon.Randoms.numbered), as record.written hashes a summary."""
+    text = canon.dumps(value)
+    if work:
+        text = text.replace(encode_basestring_ascii(work)[1:-1], "<data>")
+    return hashlib.sha256(canon.Randoms(random).numbered(text)[0].encode("ascii")).hexdigest()
+
+
+def briefly(answer, sha):
+    """answer with the records it carries written by their keys and the hash of them (sha(), digest()'s): they are put
+    together from the rows, which the steps hold."""
+    if isinstance(answer, dict) and isinstance(answer.get("records"), dict):
+        return {**answer, "records": {"keys_of": sorted(answer["records"]), "sha": sha(answer["records"])}}
+    return answer
+
+
+def shortened(value, sha=None):
+    """value with each list longer than LONG written {"list_of": how many, "sha": sha(the list), "first": [...],
+    "last": [...]}: an answer that carries every record a profile may keep. No "sha" without sha."""
     if isinstance(value, dict):
-        return {k: shortened(v) for k, v in value.items()}
+        return {k: shortened(v, sha) for k, v in value.items()}
     if not isinstance(value, list):
         return value
     if len(value) > LONG:
-        return {"list_of": len(value), "first": shortened(value[:ENDS]), "last": shortened(value[-ENDS:])}
-    return [shortened(v) for v in value]
+        return {"list_of": len(value), **({"sha": sha(value)} if sha else {}), "first": shortened(value[:ENDS], sha),
+                "last": shortened(value[-ENDS:], sha)}
+    return [shortened(v, sha) for v in value]
+
+
+def rows_changed(before, after, short=False):
+    """{table: {"new", "gone"}} between two readings of the tables; a changed row is one of each. short: in a table whose
+    rows have an id, a row that is still there is {"id", and each column that changed} under "changed", and one removed
+    is its id alone; a column that is there no longer leaves its row {"id"} alone, enough for a writer on the same
+    schema."""
+    rows = {}
+    for table, now in after.items():
+        was = before.get(table, ())
+        texts = [canon.dumps(row) for row in was]
+        left = {}
+        for text in texts:
+            left[text] = left.get(text, 0) + 1
+        new = []
+        for row in now:
+            text = canon.dumps(row)
+            if left.get(text):
+                left[text] -= 1
+            else:
+                new.append(row)
+        gone = []
+        for row, text in zip(was, texts):
+            if left.get(text):
+                left[text] -= 1
+                gone.append(row)
+        changed = []
+        if short and all("id" in row for row in (*new, *gone)):
+            old = {row["id"]: row for row in gone}
+            for row in new:
+                if at := old.get(row["id"]):
+                    changed.append({"id": row["id"], **{c: v for c, v in row.items()
+                                                        if canon.dumps(v) != canon.dumps(at.get(c))}})
+            kept = {row["id"] for row in changed}
+            new = [row for row in new if row["id"] not in kept]
+            gone = [{"id": row["id"]} for row in gone if row["id"] not in kept]
+        if new or gone or changed:
+            rows[table] = {**({"new": new} if new else {}), **({"gone": gone} if gone else {}),
+                           **({"changed": changed} if changed else {})}
+    return rows
 
 
 def answer_of(kind, raw):
@@ -96,8 +160,10 @@ class Session:
         self.work_dir, self.given, self.held, self.instant = work, given, held, instant
         self.loop, self.app, self.db, self.pid, self._cookies = loop, app, db, pid, cookies
         self.case, self.start, self.steps = None, None, []
-        self._known, self._files, self._n = None, None, 0
-        self._others, self._filled = None, False
+        self._known, self._files, self._n, self._whole = None, None, 0, None
+        self._others, self._filled, self._short = None, False, False
+        self.whole = []   # (method, path pattern): the next such request brief() is asked of stays whole
+        self.by_keys = False   # a case's: the records its answers carry are written as briefly()'s
 
     # ---------------------------------------------------- what is there
 
@@ -114,7 +180,7 @@ class Session:
         for folder, folders, names in os.walk(self.work_dir):
             if folder == self.work_dir:
                 folders[:] = [f for f in folders if f not in UNKEPT]
-                names = [n for n in names if n not in left]
+            names = [n for n in names if n not in left]   # (a restore sets a database aside in a folder of its own)
             for name in names:
                 path = os.path.join(folder, name)
                 found[path] = {"path": path, "sealed": crypto.file_is_encrypted(path),
@@ -141,37 +207,21 @@ class Session:
             self._known, self._files, self._others = self._tables(), self._kept(), self._unwatched()
 
     def _changed(self):
-        """({table: {"new", "gone"}}, [files written or removed]) since the step before. A changed row is one of each."""
+        """(the rows changed (rows_changed), [files written or removed]) since the step before."""
         tables, files = self._tables(), self._kept()
-        rows = {}
-        for table, now in tables.items():
-            was = [canon.dumps(row) for row in self._known.get(table, ())]
-            texts = [canon.dumps(row) for row in now]
-            left = {}
-            for text in was:
-                left[text] = left.get(text, 0) + 1
-            new = []
-            for row, text in zip(now, texts):
-                if left.get(text):
-                    left[text] -= 1
-                else:
-                    new.append(row)
-            gone = []
-            for row, text in zip(self._known.get(table, ()), was):
-                if left.get(text):
-                    left[text] -= 1
-                    gone.append(row)
-            if new or gone:
-                rows[table] = {**({"new": new} if new else {}), **({"gone": gone} if gone else {})}
+        rows = rows_changed(self._known, tables)
         changed = {p for p in files.keys() | self._files.keys() if files.get(p) != self._files.get(p)}
         layer = next(m for m in record.found("layers") if m.NAME == "rows")
         written = [files[p] if p in files else {"path": p, "gone": True}
                    for p in layer._in_order(changed, rows, self.given.values)]
+        rows = rows_changed(self._known, tables, True)   # (the files are put in order by the whole rows, which name them)
         self._known, self._files = tables, files
         return rows, written
 
     def _done(self, step):
         step["rows"], step["files"] = self._changed()
+        if self._short:
+            step["rows"] = shortened(step["rows"], self.digest)
         others = self._unwatched()
         if named := changed_names(self._others, others):
             step["unwatched"] = named
@@ -183,12 +233,27 @@ class Session:
         self.given.seed(f"{SEED} {self.case} {self._n}")
         self.held.hold_names()
 
+    def digest(self, value):
+        """digest() of value with this case's random values and work folder."""
+        return digest(value, self.given.values, self.work_dir)
+
+    def brief(self, kept):
+        """The last request's answer written as {"brief": kept, "sha"}: what the case keeps of it, and the hash of the
+        whole (digest()). The answer stays whole instead for the first request taken that the case file's WHOLE names."""
+        step = self.steps[-1]
+        for entry in getattr(self, "whole", ()):
+            if step["status"] < 300 and entry[0] == step["method"] and re.search(entry[1], step["path"].partition("?")[0]):
+                self.whole.remove(entry)
+                return
+        step["answer"] = {"brief": kept, "sha": self.digest(self._whole)}
+
     # ---------------------------------------------------- steps
 
-    def ask(self, by, method, path, body=None, want=200, headers=None):
+    def ask(self, by, method, path, body=None, want=200, headers=None, peer=None):
         """A request by one of PEOPLE (or None, signed out) and the status it is to get: another fails the case. A path
         not starting "/" is the profile's (/api/profiles/<pid>/…). headers: ones to send besides, or with None in place
-        of, the usual ones. Returns the answer."""
+        of, the usual ones. peer: the address the request came through, as python -m server keeps it (sanguity.peer).
+        Returns the answer."""
         if not path.startswith("/"):
             path = f"/api/profiles/{self.pid}/{path}"
         self._begin()
@@ -196,18 +261,33 @@ class Session:
             self.clock(self.instant + TICK, step=False)
         self._seed()
         data, written = body_bytes(body)
-        status, said, raw = self._call(by, method, path, data, body, headers or {})
-        answer = answer_of(said.get("content-type", "").partition(";")[0], raw)
-        step = {"by": by, "method": method, "path": path, "body": written, "status": status, "answer": shortened(answer) if self._filled else answer,
+        status, said, raw = self._call(by, method, path, data, body, headers or {}, peer)
+        answer = self._whole = answer_of(said.get("content-type", "").partition(";")[0], raw)
+        step = {"by": by, "method": method, "path": path, "body": written, "status": status,
+                "answer": briefly(answer, self.digest) if self.by_keys else answer,
                 "answer_headers": headers_kept(said)}
+        if self._filled:
+            step["answer"] = shortened(step["answer"], self.digest)
         if headers:
             step["headers"] = headers
+        if peer:
+            step["peer"] = peer
         self._done(step)
+        if isinstance(answer, dict) and "records" in answer:
+            self._current(f"{by} {method} {path}", answer["records"], said.get("x-records-rev", ""))
         if status != want:
             raise record.Failed(f"{by} {method} {path}: wanted {want}, got {status} {raw[:300]!r}")
         return answer
 
-    def _call(self, by, method, path, data, body, extra):
+    def _current(self, asked, answered, rev):
+        """The records an answer carries, and their revision, are the page as the database has it now, not one kept."""
+        from server import records
+        records.forget()
+        got = records.page(self.db, self.pid)
+        if (answered, rev) != ((json.loads(got[0]), got[1]) if got else (None, "")):
+            raise record.Failed(f"{asked}: the records answered aren't the page as it is now")
+
+    def _call(self, by, method, path, data, body, extra, peer=None):
         path, _, query = path.partition("?")
         headers = {"host": "localhost", "x-sanguity": "1", "content-length": str(len(data)),
                    "content-type": "application/octet-stream" if isinstance(body, (bytes, Parts)) else "application/json"}
@@ -218,6 +298,8 @@ class Session:
                  "path": path, "raw_path": path.encode(), "root_path": "", "query_string": query.encode("ascii"),
                  "client": CLIENT, "server": None,
                  "headers": [(k.encode(), v.encode()) for k, v in headers.items() if v is not None]}
+        if peer:
+            scope["sanguity.peer"] = peer
         return call(self.loop, self.app, scope, data)
 
     def step(self, name, do):
@@ -241,6 +323,28 @@ class Session:
                 jobs.run(jid)
         self.step("jobs", run)
 
+    def meanwhile(self, who, role=None):
+        """As the next write transaction begins of a request that was let in, who (one of PEOPLE) is taken off the
+        profile, or made role in it, by another connection: a step, which a second writer does its own way."""
+        def do(_db):
+            from server import db as dbm
+            real = dbm.transaction
+
+            def changed(db):
+                if not getattr(db, "asked", None):
+                    return real(db)
+                dbm.transaction = real
+                other = dbm.connect()
+                uid = other.execute("SELECT id FROM users WHERE username=?", ("recorder" if who == "owner" else who,)).fetchone()[0]
+                if role is None:
+                    other.execute("DELETE FROM memberships WHERE user_id=? AND profile_id=?", (uid, self.pid))
+                else:
+                    other.execute("UPDATE memberships SET role=? WHERE user_id=? AND profile_id=?", (role, uid, self.pid))
+                other.close()
+                return real(db)
+            dbm.transaction = changed
+        self.step(f"{who} made {role or 'no member'} as the next change begins", do)
+
     def fill(self, table, rid, times):
         """times copies of a table's row rid put in, each with an id of its own: {"fill", "of", "times"}, not the rows,
         which a second writer makes the same way. For a limit that thousands of requests would reach."""
@@ -254,6 +358,11 @@ class Session:
         self._known, self._others = self._tables(), self._unwatched()
         self._filled = True
         self.steps.append({"fill": table, "of": rid, "times": times})
+
+    def short(self):
+        """From here on a list longer than LONG, in an answer or a step's rows, is written by its ends: for a change to
+        more rows than a recording can hold."""
+        self._filled = self._short = True
 
     def clock(self, instant, step=True):
         """The clock stands at instant from here on; step: as a step of its own, which a second writer follows."""
@@ -305,6 +414,16 @@ def call(loop, app, scope, data):
     return sent[0]["status"], headers, b"".join(m.get("body", b"") for m in sent[1:])
 
 
+def unsaid(steps):
+    """steps with each request's usual headers left out, and one that isn't there said as null."""
+    for step in steps:
+        if "answer_headers" in step:
+            said = step["answer_headers"]
+            step["answer_headers"] = {**{k: v for k, v in said.items() if USUAL.get(k) != v},
+                                      **{k: None for k in USUAL if k not in said}}
+    return steps
+
+
 # ---------------------------------------------------------------- one case, in its own process
 
 def _sign_in(loop, app, username):
@@ -328,7 +447,7 @@ def _start(work, code, instant):
     sys.path.insert(0, preload[0])
     held = importlib.import_module(preload[1])
     held.listen()
-    from server import accounts, atrest, config, crypto, db as dbm, main, profiles, sandbox
+    from server import accounts, atrest, clock, config, crypto, db as dbm, look, main, profiles, sandbox
     if not os.path.abspath(main.__file__).startswith(os.path.join(code, "server", "")):
         raise SystemExit("The server imported isn't --code's.")
     if stray := record.outside(config, work):
@@ -338,6 +457,12 @@ def _start(work, code, instant):
     with open(config.KEY_FILE, "wb") as f:
         f.write(base64.b64encode(record.KEY) + b"\n")
     given = still.hold(instant, f"{SEED} start")
+
+    class Today(datetime.date):   # look.py asks the machine's day, which still.py's clock doesn't hold
+        @classmethod
+        def today(cls):
+            return datetime.date.fromtimestamp(clock.time())
+    look.date = Today
     sandbox.PRELOAD.append(preload)
     held.install()
     connect = dbm.connect
@@ -389,6 +514,7 @@ def one(args):
     record._check_zone(zone, instant)
     s = _start(work, args.code, instant)
     s.case = args.one
+    s.whole = list(getattr(areas()[args.area], "WHOLE", {}).get(args.one, ()))
     seen = set()
     if args.lines:
         _note_lines(args.code, seen)
@@ -399,21 +525,33 @@ def one(args):
     except Exception as e:
         failed["load"] = record._refused(e)
         print(f"{args.one}: {e}", file=sys.stderr)
-    out = os.path.join(args.out, *args.one.split("/"))
-    for name, value in (("rows", s.start), ("acts", s.steps)):
+    if s.whole and not failed:
+        words = f"WHOLE names requests no brief() was asked of: {s.whole}"
+        failed["whole"] = canon.Refused("Whole", words)
+        print(f"{args.one}: {words}", file=sys.stderr)
+    out, said = os.path.join(args.out, *args.one.split("/")), ""
+    for name, value in (("rows", s.start), ("acts", unsaid(s.steps))):
         text = record.written(value, None, True, work)
+        said += text
         if len(text) > record.LARGE:   # a second writer replays these, so they can't be summed up
             failed[name] = canon.Refused("TooLarge", f"more than {record.LARGE} characters")
-        record._write(out, name + ".json", text)
-    about = {"zone": zone, "instant": record._iso(instant), "files": [], "choices": [], "random": s.given.values}
+        record._write(out, name + ".json", canon.tight(text))
+    logged = []
     if os.path.exists(work + ".logged"):
         with open(work + ".logged", encoding="ascii") as f:
-            about["logged"] = [json.loads(line) for line in f]
+            logged = [json.loads(line) for line in f]
+        said += record.written(logged, None, True, work)
+    # only the random values the files here hold, not each nonce a value was sealed with
+    about = {"zone": zone, "instant": record._iso(instant), "files": [], "choices": [],
+             "random": [v for v in s.given.values if v in said]}
+    if os.path.exists(work + ".logged"):
+        about["logged"] = logged
         if any(record._an_error(x) for x in about["logged"]):
             failed["logged"] = canon.Refused("Logged", "the server logged an error: see logged")
     if failed:
         about["failed"] = failed
-    record._write(out, "case.json", record.written(about, None, True, work))
+    written = record.written(about, None, True, work)
+    record._write(out, "case.json", canon.tight(written))
     if args.lines:
         os.makedirs(args.lines, exist_ok=True)
         with open(os.path.join(args.lines, args.one.replace("/", "_") + ".json"), "w", encoding="ascii") as f:
@@ -476,7 +614,10 @@ def main(argv=None):
         return refuse("--out is there already and isn't an empty folder.")
     if args.area not in areas():
         return refuse("there is no such area.")
-    cases = [(n, z) for n, z, _, _ in areas()[args.area].acts_cases()
+    every = areas()[args.area].acts_cases()
+    if unknown := sorted(set(getattr(areas()[args.area], "WHOLE", {})) - {c[0] for c in every}):
+        return refuse(f"WHOLE names no case: {', '.join(unknown)}.")
+    cases = [(n, z) for n, z, _, _ in every
              if args.case is None or fnmatch.fnmatchcase(n, args.case)]
     if not cases:
         return refuse("no case matches.")

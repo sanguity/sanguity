@@ -1,0 +1,33 @@
+{
+ "format": 1,
+ "code": {
+  "digest": "sha256:5d01dfcc101c5b5d0023f7b69061b2891494e25ee49c65cdbf85498ae7d97475"
+ },
+ "python": "3.12.16",
+ "sqlite": "3.40.1",
+ "unicode": "15.0.0",
+ "pypdf": "7.4.1",
+ "cases": {
+  "acts/switch": [
+   "rows",
+   "acts"
+  ],
+  "acts/export": [
+   "rows",
+   "acts"
+  ],
+  "acts/review": [
+   "rows",
+   "acts"
+  ],
+  "acts/owed": [
+   "rows",
+   "acts"
+  ],
+  "acts/unreadable": [
+   "rows",
+   "acts"
+  ]
+ },
+ "done": true
+}

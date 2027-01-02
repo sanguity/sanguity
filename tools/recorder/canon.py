@@ -107,6 +107,14 @@ def dumps(value):
     return "".join(out)
 
 
+def tight(text):
+    """A file of the canonical form without its spacing, a list's entries (a case's steps) each on a line of its own: the
+    form of the acts' files, too many for the room otherwise."""
+    value = json.loads(text)
+    one = lambda v: json.dumps(v, sort_keys=False, separators=(",", ":"))   # noqa: E731
+    return "[\n" + ",\n".join(map(one, value)) + "\n]\n" if isinstance(value, list) else one(value) + "\n"
+
+
 def _at(path):
     return path or "value"
 
