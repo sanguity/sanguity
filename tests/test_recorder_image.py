@@ -342,6 +342,9 @@ class Workflow(unittest.TestCase):
         matching = ("together", "made/choices")
         self.assertIn(f"for case in {' '.join(matching)}; do", record["run"])
         self.assertIn('--case "$case" --layer matching --whole', record["run"])
+        self.assertIn("--case made/choices --layer choices --whole", record["run"])
+        self.assertIn('choices.json" "$RUNNER_TEMP/whole/server/made/choices/choices.json"', record["run"])
+        whole = {("matching", case) for case in matching} | {("choices", "made/choices")}
         # a layer held as hashes that the tests run here read case by case is recorded whole too, each case of it. The
         # whole file of such a test is looked through: it may read them in a function of its own
         tests = os.path.join(ROOT, "crates", "records", "tests")
@@ -359,7 +362,7 @@ class Workflow(unittest.TestCase):
                     with open(os.path.join(folder, layer + ".json"), encoding="ascii") as f:
                         held = "summarised" in (json.load(f) or ())
                     case = os.path.relpath(folder, recorded)
-                    self.assertTrue(not held or (layer == "matching" and case in matching),
+                    self.assertTrue(not held or (layer, case) in whole,
                                     f"{layer} of {case}: add it to recorder.yml")
         self.assertEqual((toolchain["run"], toolchain["working-directory"]),
                          ("rustup toolchain install --profile minimal --no-self-update", "crates"))

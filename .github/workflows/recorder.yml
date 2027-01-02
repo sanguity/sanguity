@@ -82,6 +82,8 @@ jobs:
             python -I -B tools/recorder/record.py --code "$RUNNER_TEMP/code" --fixtures tests/fixtures --case "$case" --layer matching --whole --out "$RUNNER_TEMP/large-matching/$case"
             cp "$RUNNER_TEMP/large-matching/$case/$case/matching.json" "$RUNNER_TEMP/whole/server/$case/matching.json"
           done
+          python -I -B tools/recorder/record.py --code "$RUNNER_TEMP/code" --fixtures tests/fixtures --case made/choices --layer choices --whole --out "$RUNNER_TEMP/large-choices"
+          cp "$RUNNER_TEMP/large-choices/made/choices/choices.json" "$RUNNER_TEMP/whole/server/made/choices/choices.json"
 
       - name: The toolchain crates/rust-toolchain.toml names
         if: ${{ !cancelled() }}
