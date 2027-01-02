@@ -1495,3 +1495,26 @@ fn a_scan_s_answer_decides_ten_thousand_values_and_no_more() {
     let many = r#"!422 {"detail":[{"type":"value_error","loc":["body"],"msg":"Value error, Too many values decided at once."}]}"#;
     assert_eq!(ask(5_000, 5_000).as_deref(), Some(many));
 }
+
+#[test]
+fn names_are_said_again_up_to_a_megabyte_and_no_further() {
+    let json = Some("application/json");
+    let errors = |path: &str, body: &str| {
+        let said = asked("POST", path, json, body.as_bytes()).unwrap();
+        said.matches("\"type\":").count()
+    };
+    // two errors, each with `body`, `dates`, the name and the name of its value: a megabyte of names, then a byte more
+    let reread = "/api/profiles/1/jobs/1/reread";
+    let name = "n".repeat((1 << 19) - 10);
+    let dates = |second: &str| format!("{{\"dates\":{{\"{name}\":{{\"a\":1,\"{second}\":1}}}}}}");
+    assert_eq!(errors(reread, &dates("b")), 2);
+    assert_eq!(errors(reread, &dates("bc")), 1);
+    // and of a model under a name: `body`, `units`, the name, then `choice` and `target`
+    let confirm = "/api/profiles/1/jobs/1/confirm";
+    let units = |length: usize| {
+        let name = "n".repeat(length);
+        format!("{{\"units\":{{\"{name}\":{{\"choice\":1,\"target\":1}}}}}}")
+    };
+    assert_eq!(errors(confirm, &units((1 << 19) - 15)), 2);
+    assert_eq!(errors(confirm, &units((1 << 19) - 14)), 1);
+}
