@@ -19,10 +19,12 @@ use store::error::StoreError;
 
 use crate::app::Places;
 use crate::receiver_file;
-use crate::settings::checks::{Plain, Refused, Values, listed, passing, trusts_everyone};
-use crate::settings::defs::{DEFS, Name};
+use crate::settings::certificate::https_files;
+use crate::settings::checks::{Plain, Refused, Values, host_of, listed, passing, trusts_everyone};
+use crate::settings::defs::{DEFS, Name, Section};
 use crate::settings::environment::{
-    Environment, MANAGE, ReadError, TAG, or_empty, put, python_name, read_whole, take, to_json,
+    APP_PORT, Environment, MANAGE, ReadError, TAG, or_empty, put, python_name, read_whole, take,
+    to_json,
 };
 
 /// The file's name in the data folder
@@ -53,6 +55,15 @@ pub enum Source {
     /// Changed on the page, and in force since the last start
     File,
     Default,
+}
+
+impl Source {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Source::File => "file",
+            Source::Default => "default",
+        }
+    }
 }
 
 /// A setting's value and where it is from
@@ -158,6 +169,8 @@ struct State {
     tried: bool,
     /// The fall back this start made, until the install log has it
     fell_back: Option<Object>,
+    /// Why the file could not be read when it was last read for what is in force
+    unreadable: Option<String>,
     said: Vec<String>,
 }
 
@@ -316,6 +329,24 @@ impl Settings {
         Ok(state)
     }
 
+    /// The file as it is, for a process that is not the server: the good values, and nothing is tried. Where the file
+    /// can't be read every setting is at its default, and [`Settings::unreadable`] says so
+    pub fn open(places: &Places, env: &Arc<Environment>) -> Settings {
+        let settings = Settings {
+            data: places.data.clone(),
+            env: Arc::clone(env),
+            state: Mutex::default(),
+        };
+        let read = settings.read();
+        let mut state = State::default();
+        match read {
+            Ok(doc) => state.in_force = settings.clean(doc.get("good")),
+            Err(why) => state.unreadable = Some(why),
+        }
+        *settings.state() = state;
+        settings
+    }
+
     fn state(&self) -> MutexGuard<'_, State> {
         // what is in force is replaced whole, so a panic leaves nothing half done
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
@@ -324,6 +355,10 @@ impl Settings {
     /// The settings file
     pub fn path(&self) -> PathBuf {
         self.data.join(FILE_NAME)
+    }
+
+    pub fn environment(&self) -> &Environment {
+        &self.env
     }
 
     /// What the log is to say, since this was last asked
@@ -463,6 +498,7 @@ impl Settings {
         let mut doc = self.read_to_change()?;
         let base = self.next_of(&doc);
         let mut new = base.clone();
+        let mut touched = Vec::new();
         for (word, value) in values {
             let Some(name) = Name::parse(word.as_str()) else {
                 return Err(NotSaved::NoSuch(word.as_str().to_owned()));
@@ -479,7 +515,9 @@ impl Settings {
                 name.def().check.check(value, &self.data)?
             };
             put(&mut new, name, value, &default);
+            touched.push(name);
         }
+        self.sharing_check(&new, &touched)?;
         let changed: Vec<Change> = DEFS
             .iter()
             .filter(|def| base.get(&def.name) != new.get(&def.name))
@@ -509,6 +547,71 @@ impl Settings {
         }
         write_whole(&self.path(), &doc)?;
         Ok(changed)
+    }
+
+    /// The sharing port's rules between settings, where one of those that were touched is a rule's: the port needs its
+    /// address, it is neither the app's own port nor built-in HTTPS's, and the built-in certificate needs there to be
+    /// one
+    pub fn sharing_check(&self, values: &Values, touched: &[Name]) -> Result<(), Refused> {
+        let touches = |names: &[Name]| touched.iter().any(|name| names.contains(name));
+        if let Plain::Number(port) = self.of(values, Name::SharingPort) {
+            if touches(&[Name::SharingPort, Name::SharingAddress])
+                && self.of(values, Name::SharingAddress).is_empty()
+            {
+                return Err(
+                    "The sharing port needs a sharing address: the https:// address people will open links at, such as \
+                     https://share.example.org."
+                        .into(),
+                );
+            }
+            if touches(&[Name::SharingPort, Name::HttpsPort]) {
+                if port == APP_PORT || port == self.env.port() {
+                    return Err(format!(
+                        "The sharing port can't be {port}: the app itself listens there. Pick another, such as 8444."
+                    )
+                    .into());
+                }
+                if self.of(values, Name::HttpsPort) == Plain::Number(port) {
+                    return Err(format!(
+                        "The sharing port and built-in HTTPS's port can't both be {port}: pick another for one of them."
+                    )
+                    .into());
+                }
+            }
+        }
+        if self.of(values, Name::SharingTls).to_string() == "builtin"
+            && touches(&[Name::SharingTls, Name::HttpsCert, Name::HttpsKey])
+            && https_files(values, &self.data).is_none()
+        {
+            return Err(
+                "The sharing port's Built-in certificate is built-in HTTPS's own: it needs that certificate and key, \
+                 under Host. Set them, or choose Off for the sharing port's HTTPS."
+                    .into(),
+            );
+        }
+        Ok(())
+    }
+
+    /// The sharing address while the sharing port is in force and opens: with its address, and with built-in HTTPS's
+    /// certificate and key where it uses them. Only then may a link or a feed be marked for the internet
+    pub fn sharing_address(&self) -> Option<String> {
+        let values = self.in_force();
+        let address = self.of(&values, Name::SharingAddress);
+        let opens = !self.of(&values, Name::SharingPort).is_empty()
+            && !address.is_empty()
+            && (self.of(&values, Name::SharingTls).to_string() != "builtin"
+                || https_files(&values, &self.data).is_some());
+        opens.then(|| address.to_string())
+    }
+
+    /// The host of the sharing address while the port opens
+    pub fn sharing_host(&self) -> Option<String> {
+        self.sharing_address().map(|address| host_of(&address))
+    }
+
+    /// Built-in HTTPS's certificate and key in force, by their whole paths; None while it is off
+    pub fn https_files(&self) -> Option<(PathBuf, PathBuf)> {
+        https_files(&self.in_force(), &self.data)
     }
 
     /// The values this process tried have run healthy: they are the good ones now. False where it tried none
@@ -561,6 +664,130 @@ impl Settings {
         })
     }
 
+    /// The file's values back to their defaults, the next start's among them, with nothing left to try: all of them, or
+    /// only those named. What is given back is what each held, the pending value before the good one. A file that can't
+    /// be read is replaced only where all are reset
+    pub fn reset(&self, names: Option<&[Name]>) -> Result<Values, NotSaved> {
+        let mut state = self.state();
+        let (doc, unreadable) = match names {
+            Some(_) => (self.read_to_change()?, false),
+            None => match self.read() {
+                Ok(doc) => (doc, false),
+                Err(_) => (Object::new(), true),
+            },
+        };
+        let named = |name: &Name| names.is_none_or(|names| names.contains(name));
+        let mut good = self.clean(doc.get("good"));
+        let mut pending = self.clean(doc.get("pending"));
+        let mut had = good.clone();
+        had.extend(pending.clone());
+        had.retain(|name, _| named(name));
+        if had.is_empty() && !unreadable && !doc.get("trying").is_some_and(truthy) {
+            return Ok(had);
+        }
+        good.retain(|name, _| !named(name));
+        pending.retain(|name, _| !named(name));
+        let mut new = Object::from([("good", to_json(&good))]);
+        if doc.contains_key("pending") && pending != good {
+            new.insert("pending", to_json(&pending));
+        }
+        if let Some(taken) = doc.get("taken") {
+            // never taken in again
+            new.insert("taken", taken.clone());
+        }
+        write_whole(&self.path(), &new)?;
+        let said = self.hand_out(&good);
+        *state = State {
+            in_force: good,
+            said: std::mem::take(&mut state.said),
+            ..State::default()
+        };
+        state.said.extend(said);
+        Ok(had)
+    }
+
+    /// What the first start took from the environment: when, which settings, and which it couldn't take as they were.
+    /// None where there has been none
+    pub fn taken(&self) -> Option<Object> {
+        let doc = self.read().unwrap_or_default(); // weakened: [`Settings::unreadable`] says what is wrong with it
+        let Some(Value::Object(taken)) = doc.get("taken") else {
+            return None;
+        };
+        let names = match taken.get("names") {
+            Some(Value::Array(names)) => names
+                .iter()
+                .filter(|name| matches!(name, Value::Str(name) if Name::parse(name).is_some()))
+                .cloned()
+                .collect(),
+            _ => Vec::new(),
+        };
+        let adjusted = match taken.get("adjusted") {
+            Some(Value::Object(adjusted)) => adjusted
+                .iter()
+                .filter(|(name, _)| Name::parse(name.as_str()).is_some())
+                .map(|(name, note)| (name.clone(), note.clone()))
+                .collect(),
+            _ => Object::new(),
+        };
+        Some(Object::from([
+            ("at", taken.get("at").cloned().unwrap_or(Value::Null)),
+            ("names", Value::Array(names)),
+            ("adjusted", Value::Object(adjusted)),
+        ]))
+    }
+
+    /// Why the settings file can't be read, in words, and what happens meanwhile; None where it can be
+    pub fn unreadable(&self) -> Option<String> {
+        if let Err(why) = self.read() {
+            return Some(format!(
+                "{why}: the values in force are kept, and changes and Restart now are refused until it can be read \
+                 again. Make it readable by the app's user, or restore it from a backup."
+            ));
+        }
+        let before = self.state().unreadable.clone()?;
+        Some(format!(
+            "{before} when it was last read: the values in force are the ones kept from before. It can be read now; the \
+             next start reads it again."
+        ))
+    }
+
+    /// What the page is told: each setting's value in force, where it is from, and the value the next start takes where
+    /// that is another; whether a restart is waited for, whether the values in force are still being tried, and the
+    /// last fall back. Connected sources' settings are not among them
+    pub fn told(&self) -> Object {
+        let doc = self.read().unwrap_or_default(); // weakened: what is wrong with it is told beside
+        let pending = doc.get("pending").map(|held| self.clean(Some(held)));
+        let now = self.in_force();
+        let rows = DEFS
+            .iter()
+            .filter(|def| !matches!(def.section, Section::SecSync | Section::Directory))
+            .map(|def| {
+                let set = self.get(def.name);
+                let mut row = def.public(&self.env.default_of(def.name));
+                row.insert("value", set.value.to_json());
+                row.insert("from", text(set.from.as_str()));
+                row.insert("can_change", Value::Bool(true));
+                let next = pending.as_ref().map(|held| self.of(held, def.name));
+                if let Some(next) = next.filter(|next| *next != set.value) {
+                    row.insert("next", next.to_json());
+                }
+                Value::Object(row)
+            })
+            .collect();
+        let waits = pending.is_some_and(|pending| pending != now);
+        Object::from([
+            ("settings", Value::Array(rows)),
+            ("restart_needed", Value::Bool(waits)),
+            ("trying", Value::Bool(doc.get("trying").is_some_and(truthy))),
+            (
+                "fell_back",
+                doc.get("fell_back").cloned().unwrap_or(Value::Null),
+            ),
+            ("unreadable", self.unreadable().map_or(Value::Null, text)),
+            ("promote_seconds", int(PROMOTE_SECONDS.into())),
+        ])
+    }
+
     /// The fall back this start made, for the install log, once: why, and each setting that isn't as it was tried
     pub fn fell_back(&self) -> Option<Object> {
         let fell_back = self.state().fell_back.take()?;
@@ -585,64 +812,6 @@ impl Settings {
             ),
             ("changes", Value::Array(changes)),
         ]))
-    }
-
-    /// The file as it is, for a process that is not the server: the good values, and nothing is tried. Where the file
-    /// can't be read every setting is at its default, and [`Settings::unreadable`] says so
-    pub fn open(_places: &Places, _env: &Arc<Environment>) -> Settings {
-        Settings::default()
-    }
-
-    /// The sharing port's rules between settings, where one of those that were touched is a rule's: the port needs its
-    /// address, it is neither the app's own port nor built-in HTTPS's, and the built-in certificate needs there to be
-    /// one
-    pub fn sharing_check(&self, _values: &Values, _touched: &[Name]) -> Result<(), Refused> {
-        Ok(())
-    }
-
-    /// The sharing address while the sharing port is in force and opens: with its address, and with built-in HTTPS's
-    /// certificate and key where it uses them. Only then may a link or a feed be marked for the internet
-    pub fn sharing_address(&self) -> Option<String> {
-        None
-    }
-
-    /// The host of the sharing address while the port opens
-    pub fn sharing_host(&self) -> Option<String> {
-        None
-    }
-
-    /// Built-in HTTPS's certificate and key in force, by their whole paths; None while it is off
-    pub fn https_files(&self) -> Option<(PathBuf, PathBuf)> {
-        None
-    }
-
-    /// The file's values back to their defaults, the next start's among them, with nothing left to try: all of them, or
-    /// only those named. What is given back is what each held, the pending value before the good one. A file that can't
-    /// be read is replaced only where all are reset
-    pub fn reset(&self, _names: Option<&[Name]>) -> Result<Values, NotSaved> {
-        Ok(Values::new())
-    }
-
-    /// What the first start took from the environment: when, which settings, and which it couldn't take as they were.
-    /// None where there has been none
-    pub fn taken(&self) -> Option<Object> {
-        None
-    }
-
-    /// Why the settings file can't be read, in words, and what happens meanwhile; None where it can be
-    pub fn unreadable(&self) -> Option<String> {
-        None
-    }
-
-    /// What the page is told: each setting's value in force, where it is from, and the value the next start takes where
-    /// that is another; whether a restart is waited for, whether the values in force are still being tried, and the
-    /// last fall back. Connected sources' settings are not among them
-    pub fn told(&self) -> Object {
-        Object::new()
-    }
-
-    pub fn environment(&self) -> &Environment {
-        &self.env
     }
 }
 
