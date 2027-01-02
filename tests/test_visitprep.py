@@ -702,6 +702,20 @@ class ItemChanges(RouteCase):
         self.assertEqual((ids("robin"), ids("lee")), ([c, a, b], [x, c, a, b]), "Robin's list unchanged")
         self.assertEqual(self.put("lee", a, position=0).status_code, 403, "a shared one: an editor's")
 
+    def test_a_place_it_already_has_in_ones_list_is_not_logged(self):
+        for private in (False, True):
+            with self.subTest(private=private):
+                self.setUp()
+                DB.execute("DELETE FROM visit_prep_items")
+                a = item(None, "Robin's (fictional)", private=private, position=0)
+                item(None, "Lee's own (fictional)", by="lee", private=True, position=1)
+                item(None, "Robin's next (fictional)", position=2)
+                r = self.put("robin", a, position=0)
+                self.assertEqual(r.status_code, 200, r.text)
+                self.assertEqual(self.log(), [])
+                self.assertEqual(self.put("robin", a, position=1).status_code, 200)
+                self.assertEqual([d["change"] for d in self.log()], ["change"])
+
     def test_remove_and_undo(self):
         r = self.call("lee", "DELETE", f"/general/items/{self.l}")
         self.assertEqual(r.json()["removed"], {"kind": "question", "text": "Lee's own (fictional)", "ref": None, "state": "open",
@@ -722,6 +736,85 @@ def draft(text, by="lee", pid=None, created=1):
     return DB.execute("""INSERT INTO visit_prep_items(prep_id, profile_id, private_to, position, body, created_by, created_name, created)
                          VALUES(NULL, ?, ?, -1, ?, ?, ?, ?)""",
                       (pid or PID, UID[by], crypto.enc(json.dumps(text, ensure_ascii=False)), UID[by], by, created)).lastrowid
+
+class DefaultWhereUnreadable(RouteCase):
+    """A new item's "Only me" default where a stored number of an item can't be read."""
+
+    def damage(self, iid, column, value="x"):
+        DB.execute("PRAGMA foreign_keys=OFF")
+        DB.execute(f"UPDATE visit_prep_items SET {column}=? WHERE id=?", (value, iid))
+        DB.execute("PRAGMA foreign_keys=ON")
+
+    def only_me(self, who):
+        r = self.call(who, "GET", "")
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()["only_me"]
+
+    def added(self, who, **kw):
+        r = self.add(who, "general", "New one (fictional)", **kw)
+        self.assertEqual(r.status_code, 201, r.text)
+        return next(i["private"] for i in r.json()["general"]["items"] if i["id"] == r.json()["id"])
+
+    def test_it_is_only_me(self):
+        for column, private in (("private_to", True), ("created_by", True), ("prep_id", False), ("profile_id", False)):
+            for who in ("robin", "kim"):
+                with self.subTest(column=column, who=who):
+                    self.setUp()
+                    item(None, "Older, for everyone (fictional)", by=who)
+                    newest = item(None, "Newest (fictional)", by=who, private=private)
+                    if column in ("prep_id", "profile_id"):
+                        self.assertFalse(self.only_me(who), "as the newest one is")
+                    self.damage(newest, column)
+                    self.assertTrue(self.only_me(who))
+                    self.assertTrue(self.added(who))
+
+    def test_the_choice_made_is_kept(self):
+        self.damage(item(None, "Newest (fictional)", by="kim", private=True), "private_to")
+        self.assertFalse(self.added("kim", private=False))
+
+    def test_another_persons_only_me_item_changes_no_default(self):
+        for column in ("created_by", "prep_id", "profile_id"):
+            with self.subTest(column=column):
+                self.setUp()
+                item(None, "Kim's, for everyone (fictional)", by="kim")
+                self.damage(item(None, "Lee's own (fictional)", by="lee", private=True), column)
+                self.assertFalse(self.only_me("kim"))
+                self.assertFalse(self.added("kim"))
+
+    def test_another_profiles_item_changes_no_default(self):
+        for column in ("private_to", "created_by", "prep_id", "profile_id"):
+            with self.subTest(column=column):
+                self.setUp()
+                item(None, "Kim's, for everyone (fictional)", by="kim")
+                self.damage(item(None, "Of the other profile (fictional)", by="zed", pid=PID2), column)
+                self.assertFalse(self.only_me("kim"))
+
+    def test_an_unreadable_mark_counts_where_the_row_could_be_ones_own(self):
+        item(None, "Kim's, for everyone (fictional)", by="kim")
+        other = item(None, "Lee's own (fictional)", by="lee", private=True)
+        self.damage(other, "private_to")
+        self.assertFalse(self.only_me("kim"), "another's by its writer")
+        self.damage(other, "created_by")
+        self.assertTrue(self.only_me("kim"), "whose it is can't be told")
+
+    def test_a_blob_or_a_fraction_cant_be_read_either(self):
+        for column in ("private_to", "created_by"):
+            for value in (b"\x00x", 1.5):
+                with self.subTest(column=column, value=value):
+                    self.setUp()
+                    self.damage(item(None, "Newest (fictional)", by="kim", private=True), column, value)
+                    self.assertTrue(self.only_me("kim"))
+                    self.assertTrue(self.added("kim"))
+
+    def test_a_newer_shared_item_of_ones_own_doesnt_undo_it(self):
+        self.damage(item(None, "Older (fictional)", by="kim", private=True), "private_to")
+        item(None, "Newer, for everyone (fictional)", by="kim")
+        self.assertTrue(self.only_me("kim"))
+
+    def test_ones_own_mark_that_names_nobody(self):
+        self.damage(item(None, "Newest (fictional)", by="kim", private=True), "private_to", 10 ** 9)
+        self.assertTrue(self.only_me("kim"))
+        self.assertTrue(self.added("kim"))
 
 
 class DraftLines(RouteCase):   # visit-prep 5 (#1668): a moved questions draft read as its lines, its writer's alone
