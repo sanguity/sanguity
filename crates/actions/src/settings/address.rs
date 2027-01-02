@@ -4,7 +4,7 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use pycompat::text::{lower, nfkc};
 
-pub(super) struct Url {
+pub(crate) struct Url {
     pub scheme: String,
     pub netloc: String,
     pub path: String,
@@ -13,7 +13,7 @@ pub(super) struct Url {
 }
 
 /// `urlsplit`; None where it raises
-pub(super) fn split(url: &str) -> Option<Url> {
+pub(crate) fn split(url: &str) -> Option<Url> {
     let url: String = url
         .trim_start_matches(|c: char| c <= ' ')
         .chars()

@@ -1,7 +1,7 @@
 //! Settings: a profile's, a person's, the install's, and what each one's check takes (0.4.2's `settings.py` and
 //! `routes_settings.py`)
 
-mod address;
+pub(crate) mod address;
 mod checks;
 mod held;
 mod registry;

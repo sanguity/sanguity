@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicU64;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -16,6 +16,7 @@ use records::snapshot::rows::{Bodies, Rows};
 use records::snapshot::shelf::Shelf;
 use records::{Edition, LogicError, Table};
 use store::error::StoreError;
+use store::files::MOST_PHOTO;
 use store::open::Store;
 use store::rows::ProfileId;
 use store::rows::people::{Role, profiles};
@@ -244,6 +245,8 @@ pub struct Desk {
     pub(crate) edition: Edition,
     pub(crate) demo: bool,
     limits: Mutex<UploadLimits>,
+    /// The most bytes of a photo, a card's or the journal's
+    photo: AtomicU64,
     given: Mutex<Given>,
     last_read: Mutex<LastRead>,
     rooms: Mutex<Rooms>,
@@ -371,6 +374,7 @@ impl Desk {
             edition: parts.edition,
             demo: parts.demo,
             limits: Mutex::new(parts.limits),
+            photo: AtomicU64::new(20 * MIB),
             given: Mutex::new(Given::default()),
             last_read: Mutex::new(LastRead::default()),
             rooms: Mutex::new(room_there),
@@ -403,9 +407,13 @@ impl Desk {
     }
 
     /// The most bytes of a photo from here on, in place of 20 MB (0.4.2's `JOURNAL_PHOTO_MAX_MB`): no more than
-    /// [`store::files::MOST_PHOTO`], past which none is read back
+    /// [`MOST_PHOTO`], past which none is read back
     pub fn set_photo_limit(&self, bytes: u64) {
-        let _ = bytes; // weakened: only names it
+        self.photo.store(bytes.min(MOST_PHOTO), Ordering::Relaxed);
+    }
+
+    pub(crate) fn photo_limit(&self) -> u64 {
+        self.photo.load(Ordering::Relaxed)
     }
 
     /// What the environment says of settings, and after a change of it
