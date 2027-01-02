@@ -455,6 +455,9 @@ pub(crate) fn move_marks(
 ) -> Result<(), ActionError> {
     let (whose, setting) = (Whose::Profile(profile), known("keyDocs")?);
     let saved = layer(d, w, whose)?;
+    if d.edition == Edition::Server && saved.hides(setting) {
+        return Err(ActionError::Unreadable);
+    }
     match saved.values.get(setting.key) {
         Some(Value::Object(marks)) if !marks.is_empty() => {
             catalogue::keep_marks(d, w, c, profile, marks)?;

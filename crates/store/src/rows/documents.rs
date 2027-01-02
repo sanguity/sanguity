@@ -103,8 +103,8 @@ impl LinksOf<'_> {
 }
 
 const ALL: &str = "FROM doc_links WHERE profile_id = ?1";
-const OF_DOCUMENT: &str = "FROM doc_links WHERE profile_id = ?1 AND IFNULL(doc_hash, '') = ?2";
-const OF_RECORD: &str = "FROM doc_links WHERE profile_id = ?1 AND IFNULL(rec_hash, '') = ?2";
+const OF_DOCUMENT: &str = "FROM doc_links WHERE profile_id = ?1 AND doc_hash = ?2";
+const OF_RECORD: &str = "FROM doc_links WHERE profile_id = ?1 AND rec_hash = ?2";
 
 /// The numbers of the profile's links, in order
 pub fn links(

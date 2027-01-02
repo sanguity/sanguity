@@ -11,7 +11,7 @@ use std::ops::Deref;
 
 use pycompat::date::DateTime;
 use pycompat::json::{Int, Object, Style, Value, truthy, write};
-use pycompat::text::{first, strip};
+use pycompat::text::{decimal, first, strip};
 use records::Edition;
 use records::assemble::Mode;
 use records::base::identity::{key_of, marked_keys};
@@ -71,7 +71,7 @@ impl Deref for Undo {
 
 impl fmt::Debug for Undo {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
+        f.write_str("Undo")
     }
 }
 
@@ -249,8 +249,8 @@ pub(super) fn rewrite(
 
 /// How many of the records' events, and of what they hold, couldn't be read
 fn left_out(rows: &Rows) -> u64 {
-    let _ = rows; // weakened: only names it
-    0
+    let of = |column| rows.unread.of("events", column);
+    of("body").saturating_add(of("detail"))
 }
 
 /// The records as the write finds them; none where there are none. A document is kept under its first record's key, so
@@ -396,21 +396,24 @@ fn typed_time(t: &str) -> Option<String> {
 /// The time of day at the start of `rest`, what follows a day: `THH:MM` or `THH:MM:SS`, its digits of any script. One
 /// that isn't in ASCII's makes no time a correction takes, and is refused there
 fn clock(rest: &str) -> &str {
-    let fits = |shape: &str| {
-        rest.len() >= shape.len()
-            && rest
-                .bytes()
-                .zip(shape.bytes())
-                .all(|(c, wanted)| match wanted {
-                    b'd' => c.is_ascii_digit(),
-                    wanted => c == wanted,
-                })
+    // how many bytes a shape takes of `text`; none where it doesn't start so
+    let taken = |text: &str, shape: &str| {
+        let mut chars = text.chars();
+        let mut length = 0;
+        for wanted in shape.chars() {
+            let c = chars.next()?;
+            if c != wanted && !(wanted == 'd' && decimal(c).is_some()) {
+                return None;
+            }
+            length += c.len_utf8();
+        }
+        Some(length)
     };
-    let length = match () {
-        () if fits("Tdd:dd:dd") => 9,
-        () if fits("Tdd:dd") => 6,
-        () => 0,
+    let Some(minutes) = taken(rest, "Tdd:dd") else {
+        return "";
     };
+    let after = rest.get(minutes..).unwrap_or_default();
+    let length = minutes + taken(after, ":dd").unwrap_or_default();
     rest.get(..length).unwrap_or_default()
 }
 
@@ -1266,7 +1269,7 @@ pub(crate) fn move_keys(
             let row = row?;
             links.push((row.rec_hash, row.id));
         }
-        links.sort_by_key(|(_, id)| *id);
+        links.sort();
         for (_, id) in links {
             let Some(row) = doc_links::get(w, p, id)? else {
                 continue;

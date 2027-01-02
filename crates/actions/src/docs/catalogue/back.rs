@@ -207,6 +207,9 @@ pub(crate) fn tags_back(
         let colour = entry::tag_colour(tag.get("colour")).map_err(refusal)?;
         out.add(w, (c, p), word(tag, "name"), colour)?;
     }
+    for name in &brought.ruled {
+        out.add(w, (c, p), name, 0)?;
+    }
     Ok(out)
 }
 

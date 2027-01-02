@@ -303,7 +303,8 @@ fn packed(
             part: part.map(Into::into),
         };
         let parts = match HTML.contains(&ext.as_str()) {
-            true => parts_of(files, path).unwrap_or_default(),
+            // one that isn't to be had is as one whose file is gone
+            true => parts_of(files, path).ok_or_else(|| said(Kind::Gone, NOT_FOUND))?,
             false => Vec::new(),
         };
         let deflate = !STORED.contains(&ext.as_str());

@@ -200,7 +200,7 @@ impl Deref for Deleted {
 
 impl fmt::Debug for Deleted {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(f)
+        f.write_str("Deleted")
     }
 }
 
