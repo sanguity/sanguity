@@ -95,6 +95,16 @@ class Image(Temp):
             "--code", "/app", "--fixtures", "/repo/tests/fixtures", "--out", "/out"]])
         self.assertFalse(os.path.exists(self.path("out.inputs")))
 
+    def test_the_http_commands(self):
+        """--http and --shapes: over_http.py and shapes.py, which write no start-up folders."""
+        for flag, script, out in (("--http", "over_http.py", "/out"), ("--shapes", "shapes.py", "/out/shapes.tsv")):
+            run, calls = self.run_script(IMAGE, self.path(flag), flag)
+            self.assertEqual(run.returncode, 7, run.stderr)   # the fake docker's own
+            after = calls[-1][calls[-1].index(IMAGE) + 1:]
+            self.assertEqual(after[:3], ["-I", "-B", "/repo/tools/recorder/" + script])
+            self.assertEqual(after[-2:], ["--out", out])
+            self.assertFalse(os.path.exists(self.path(flag + ".inputs")))
+
     def test_the_pages_are_read_in_fresh_processes(self):
         run, calls = self.run_script(IMAGE, self.path("out"), "--pages")
         self.assertEqual(run.returncode, 7, run.stderr)   # the fake docker's own
