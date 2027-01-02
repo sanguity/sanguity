@@ -21,6 +21,7 @@ use crate::Edition;
 use crate::base::kinds::{self, Part};
 use crate::calc::{targets, units};
 use crate::error::{LogicError, Table};
+use crate::meds::held;
 use crate::snapshot::ctx::{Attached, Ctx, FileRef, Listing, Scope, Settings};
 use crate::snapshot::records::Map;
 use crate::snapshot::rows::Rows;
@@ -752,12 +753,51 @@ pub(crate) fn value_at(files: &dyn Attached, file: &FileRef) -> Result<Value, ()
     Ok(json::read(text, &options).map_err(drop)?.value)
 }
 
+/// The values left out for being of another kind
+#[derive(Clone, Copy, Default)]
+struct Left {
+    values: usize,
+    /// A dose is among them
+    doses: bool,
+}
+
+/// How many doses a summary holds; what is no list of them is one
+fn doses_in(summary: &Map) -> usize {
+    match summary.get("med_doses") {
+        None | Some(Value::Null) => 0,
+        Some(Value::Array(doses)) => doses.len(),
+        Some(_) => 1,
+    }
+}
+
+/// Whether what a stored summary says of its doses is of the kinds a watch sends: reading it empties what isn't, or
+/// keeps it as a text, which says something else
+fn doses_whole(summary: &Map, edition: Edition) -> bool {
+    let Some(Value::Array(doses)) = summary.get("med_doses") else {
+        return true;
+    };
+    // a phone reads them on its own clock
+    let clock = edition == Edition::Phone
+        || matches!(summary.get("tz"), None | Some(Value::Null | Value::Str(_)));
+    let whole = |dose: &Value| match dose {
+        Value::Array(dose) => held::phone_dose(dose, true),
+        // counted as left out
+        _ => true,
+    };
+    doses.is_empty() || clock && doses.iter().all(whole)
+}
+
 /// A stored summary as it is read, the values of another kind left out and counted
-fn as_read(value: Option<Map>, edition: Edition, left: &mut usize) -> Option<Map> {
-    let Value::Object(mut map) = kinds::read(Part::Watch, Value::Object(value?), edition, left)?
-    else {
+fn as_read(value: Option<Map>, edition: Edition, left: &mut Left) -> Option<Map> {
+    let value = value?;
+    let sent = doses_in(&value);
+    left.doses |= !doses_whole(&value, edition);
+    let read = kinds::read(Part::Watch, Value::Object(value), edition, &mut left.values);
+    let Some(Value::Object(mut map)) = read else {
+        left.doses |= sent > 0;
         return None;
     };
+    left.doses |= doses_in(&map) < sent;
     // a metric's point that is no day and value is left out
     if let Some(Value::Array(metrics)) = map.get_mut("metrics") {
         for metric in metrics {
@@ -767,7 +807,7 @@ fn as_read(value: Option<Map>, edition: Edition, left: &mut usize) -> Option<Map
             if let Some(Value::Array(points)) = metric.get_mut("pts") {
                 let had = points.len();
                 points.retain(|p| row(p).len() == 2);
-                *left += had - points.len();
+                left.values += had - points.len();
             }
         }
     }
@@ -829,7 +869,7 @@ struct Phone<'a> {
     others: HashSet<i64>,
     target: FileRef,
     current: Option<&'a str>,
-    left: usize,
+    left: Left,
 }
 
 impl Phone<'_> {
@@ -947,6 +987,8 @@ impl Phone<'_> {
         files.retain(|i| theirs.contains(i));
         let target = self.target.clone();
         let mut have = self.opened(&target);
+        // the merged file may have doses that no import's own has any more, and a folder that isn't listed any
+        self.left.doses |= !listed || have.is_none() && self.files.exists(&target);
         let mut of = have.as_mut().and_then(|have| have.remove(MADE_OF));
         let marked = names.iter().any(|n| {
             [STALE, SAVING, UNSAVED]
@@ -1003,24 +1045,25 @@ impl Phone<'_> {
 
 /// A server's file: none where there is none, an error where it is there and can't be read, and none, counted in
 /// `left`, where it holds another kind of value
-fn shown(
-    files: &dyn Attached,
-    file: &FileRef,
-    left: &mut usize,
-) -> Result<Option<Map>, LogicError> {
+fn shown(files: &dyn Attached, file: &FileRef, left: &mut Left) -> Result<Option<Map>, LogicError> {
     if !files.exists(file) {
         return Ok(None);
     }
     let held = object_at(files, file).map_err(|()| LogicError::Unreadable(Table("watch_file")))?;
-    *left += usize::from(held.is_none());
+    left.values += usize::from(held.is_none());
+    left.doses |= held.is_none();
     Ok(held)
 }
 
 /// The watch summary the Health tab reads. On a server a file that is there and can't be read is an error; the visit
 /// summary and a share link's page go on without watch data then.
 pub fn load(files: &WatchFiles<'_>, rows: &Rows, ctx: &Ctx<'_>) -> Result<Watch, LogicError> {
+    let unread = |column| rows.unread.of("profiles", column) > 0;
     let Some(profile) = rows.profiles.first() else {
-        return Ok(Watch::default());
+        return Ok(Watch {
+            doses: ["id", "uid"].map(unread).contains(&true),
+            ..Watch::default()
+        });
     };
     let current = profile
         .watch_file
@@ -1034,7 +1077,7 @@ pub fn load(files: &WatchFiles<'_>, rows: &Rows, ctx: &Ctx<'_>) -> Result<Watch,
         .is_some_and(|held| !attached.same(held, &FileRef::WatchOwn));
     let side = FileRef::WatchSide;
     let one = held.as_ref().is_some_and(|held| attached.same(held, &side));
-    let mut left = 0;
+    let mut left = Left::default();
     let (base, extra, lacks) = match ctx.edition {
         Edition::Server => {
             let base = match &held {
@@ -1062,11 +1105,11 @@ pub fn load(files: &WatchFiles<'_>, rows: &Rows, ctx: &Ctx<'_>) -> Result<Watch,
                 others: files.others.iter().copied().collect(),
                 target: target.clone(),
                 current,
-                left: 0,
+                left: Left::default(),
             };
             let (best, mut all) = phone.best();
-            left += phone.left;
-            let mut read = |file: &FileRef, left: &mut usize| {
+            left = phone.left;
+            let mut read = |file: &FileRef, left: &mut Left| {
                 let got = if attached.same(file, &target) {
                     best.clone()
                 } else {
@@ -1089,8 +1132,9 @@ pub fn load(files: &WatchFiles<'_>, rows: &Rows, ctx: &Ctx<'_>) -> Result<Watch,
     };
     Ok(Watch {
         summary: merge(extra, base),
-        left,
+        left: left.values,
         lacks,
-        doses: false,
+        // which file the profile reads isn't known
+        doses: left.doses || unread("watch_file"),
     })
 }

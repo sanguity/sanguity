@@ -28,7 +28,7 @@ use crate::labs::same::drawer::Drawer;
 use crate::labs::same::{self, Held};
 use crate::labs::{map, panels, points};
 use crate::meds::doses::{Dose, doses};
-use crate::meds::{list, schedule, supply};
+use crate::meds::{list, lost, schedule, supply};
 use crate::own::{conditions, family, followups, journal, requests};
 use crate::snapshot::ctx::Ctx;
 use crate::snapshot::records::{Event, Map, Records, Series};
@@ -36,6 +36,9 @@ use crate::snapshot::rows::{Bodies, ImportRow, Rows, SeriesBody};
 use crate::snapshot::unread::Unread;
 
 pub use crate::costs::plans::Rev;
+
+/// The columns without which an import's row is left out
+const OF_IMPORTS: [&str; 3] = ["id", "profile_id", "connection_id"];
 
 /// The records as they were imported, which an export starts from, or as they are read
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -166,10 +169,21 @@ impl Assembled {
     }
 
     /// What the counts of the supplies would be made of and isn't here, or isn't as it was. `phone`: some of the
-    /// phone's doses can't be read
+    /// phone's doses can't be read. Whether the profile's days before can is the settings' to say:
+    /// [`supply::lead_unread`]
     pub fn uncounted(&self, phone: bool) -> supply::Unread<'_> {
-        let _ = phone; // weakened: only names it
-        supply::Unread::default()
+        let passed = self.passed();
+        supply::Unread {
+            lines: &passed.amounts,
+            line: passed.line,
+            own: &passed.supply,
+            numbers: passed.numbers,
+            doses: &passed.doses,
+            dose: passed.dose,
+            phone,
+            records: &passed.records,
+            lead: false,
+        }
     }
 
     /// The parts that couldn't be worked out
@@ -188,12 +202,29 @@ pub fn assemble(
     mode: Mode,
     rev: &Rev<'_>,
 ) -> Result<Option<Assembled>, LogicError> {
+    assemble_without(bodies, rows, ctx, mode, rev, Passed::default())
+}
+
+/// [`assemble`] of rows from which the caller took those that can't be read: `without` has the schedule lines and the
+/// supply settings among them
+pub fn assemble_without(
+    bodies: Bodies,
+    rows: &Rows,
+    ctx: &Ctx<'_>,
+    mode: Mode,
+    rev: &Rev<'_>,
+    without: Passed,
+) -> Result<Option<Assembled>, LogicError> {
     let raw = mode == Mode::AsImported;
-    if rows.imports.is_empty() && (raw || !has_own(rows)) {
+    // an import left out for what its row holds was one all the same: its records are here
+    let unread = |column| rows.unread.of("imports", column) > 0;
+    let imported = !rows.imports.is_empty() || !raw && OF_IMPORTS.map(unread).contains(&true);
+    if !imported && (raw || !has_own(rows)) {
         return Ok(None);
     }
     let mut parts = Parts {
         typed: typed_alone(rows, &bodies.events),
+        passed: without,
         ..Parts::default()
     };
     let Bodies {
@@ -248,6 +279,8 @@ pub fn assemble(
     records.events.reserve_exact(events.len());
     for (row, held) in rows.events.iter().zip(events) {
         parts.left += usize::from(held.body == Value::Null);
+        let lost = lost::record(rows, row, &held.body, held.detail.as_ref());
+        parts.passed.records.extend(lost);
         let body = kinds::body_of(held.body, ctx.edition, &mut parts.left);
         let day = match body.get("t") {
             Some(Value::Str(t)) => first(t, 10).to_owned(),
@@ -407,20 +440,6 @@ pub fn assemble(
         records.rest.remove("oop");
     }
     Ok(Some(done(records, doses, parts)))
-}
-
-/// [`assemble`] of rows from which the caller took those that can't be read: `without` has the schedule lines and the
-/// supply settings among them
-pub fn assemble_without(
-    bodies: Bodies,
-    rows: &Rows,
-    ctx: &Ctx<'_>,
-    mode: Mode,
-    rev: &Rev<'_>,
-    without: Passed,
-) -> Result<Option<Assembled>, LogicError> {
-    let _ = without; // weakened: only names it
-    assemble(bodies, rows, ctx, mode, rev)
 }
 
 /// The parts said to be left out, and the records with what is kept beside them
@@ -693,6 +712,8 @@ fn own(
     let hidden = meds.hidden.iter().map(|m| Value::Object(m.write()));
     put(records, "hiddenMeds", hidden.collect());
     parts.medications = meds.medications;
+    lost::settle(&mut parts.passed.records, records);
+    parts.passed.records.extend(lost::beside(rows));
     let names_none = |entry: &list::MedEntry| {
         !entry.0.get("own").is_some_and(|own| truthy(Some(own)))
             && !matches!(entry.0.get("key"), Some(Value::Str(_)))
@@ -727,12 +748,23 @@ fn logged(
         &|id| rev(Table("med_reminders"), id),
         ctx.edition,
     )?;
+    let out = |table, columns: &[&'static str]| {
+        let mut columns = columns.iter();
+        columns.any(|column| rows.unread.of(table, column) > 0)
+    };
+    // the day a line changed is said by a count, and no row's is known once one can't be read
+    let of_lines = ["id", "profile_id", "remind", "paused", "changed"];
+    parts.passed.line |= out("med_reminders", &of_lines);
+    parts.passed.numbers |= out("med_supply", &["id", "profile_id"]);
+    parts.passed.dose |= out("med_doses", &["id", "profile_id"]);
     let listed: BTreeSet<i64> = lines.iter().filter_map(id_of).collect();
-    let left = rows
-        .med_reminders
-        .iter()
-        .filter(|r| r.paused == 0 && !listed.contains(&r.id));
-    parts.passed.lines = left.map(|r| (r.id, medication_of(&r.body))).collect();
+    let running = || rows.med_reminders.iter().filter(|r| r.paused == 0);
+    let left = running().filter(|r| !listed.contains(&r.id));
+    let left = left.map(|r| (r.id, medication_of(&r.body)));
+    parts.passed.lines.extend(left);
+    let lost = running().filter(|r| listed.contains(&r.id) && schedule::lost(&r.body));
+    let lost = lost.map(|r| (r.id, medication_of(&r.body)));
+    parts.passed.amounts = parts.passed.lines.iter().cloned().chain(lost).collect();
     put(records, "reminders", lines);
     records.rest.insert("doses", Value::Null);
     doses(&rows.med_doses, &|id| rev(Table("med_doses"), id), ctx)

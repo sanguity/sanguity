@@ -1,7 +1,7 @@
 //! What the medication schedule puts in a feed: a recurring event for each time of day of a line with Remind me on, and
-//! an all-day one for each supply running low (`server/med_reminders.py`, `server/supply.py`)
+//! an all-day one for each supply running low or that can't be counted (`server/med_reminders.py`, `server/supply.py`)
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use indexmap::IndexMap;
 use pycompat::date::Date;
@@ -11,15 +11,15 @@ use pycompat::zone::Zone;
 
 use super::{
     CALENDAR_END, Event, FIRST_DAY, LAST_DAY, LeftOut, WEEK, When, feed_name, is_control,
-    is_direction, items, later, minutes_on, object, said_of, text_of, time_stamp, truthy,
-    unreadable, utc_stamp, wall,
+    is_direction, items, later, minutes_on, object, said_of, text_of, time_stamp, unreadable,
+    utc_stamp, wall,
 };
 use crate::assemble::Assembled;
 use crate::error::{LogicError, Table};
 use crate::meds::due::on_clock;
 use crate::meds::list::{Med, directions, gaps, periods};
 use crate::meds::schedule::{self, Course, Line, begins, clock_of, ends, said, stopped_at};
-use crate::meds::supply::{self, Profile};
+use crate::meds::supply::{self, Profile, Unread};
 use crate::snapshot::ctx::{Ctx, Settings};
 use crate::snapshot::records::Map;
 use crate::snapshot::rows::Rows;
@@ -417,35 +417,59 @@ pub(super) fn reminders(
     Ok(out)
 }
 
-/// The supplies running low that have Remind me on, each on its day, soonest first
+/// A supply running low: its day, its identifier, its medication's name and the day it ends
+type Low = (Date, String, String, String);
+
+/// The supplies that have Remind me on: those running low, each on its day, soonest first, and the identifiers of those
+/// that can't be counted, or not wholly. What can't be read of these is named in `left_out`
 pub(super) fn supplies(
     assembled: &Assembled,
     rows: &Rows,
-    watch: &Value,
-    profile: i64,
-    today: Date,
+    (watch, lacks): (&Value, bool),
+    (profile, today): (i64, Date),
     ctx: &Ctx<'_>,
-) -> Vec<(Date, String, String, String)> {
+    left_out: &mut Vec<LeftOut>,
+) -> (Vec<Low>, Vec<String>) {
     let records = assembled.records();
+    let listed = items(records.rest.get("reminders"));
     let own = items(records.rest.get("supply"));
-    let asked = |row: &Value| {
-        object(row).is_some_and(|row| truthy(row.get("remind")) && !truthy(row.get("off")))
-    };
-    if !own.iter().any(asked) {
-        return Vec::new();
-    }
-    let lines = schedule::lines(items(records.rest.get("reminders")));
+    let lines = schedule::lines(listed);
     let phone = supply::phoned(watch, ctx.edition, ctx.zone);
+    let phone_unread = lacks || supply::doses_unread(watch, ctx.edition);
+    let lead_unread = supply::lead_unread(rows, Some(profile));
     let of = Profile {
         medications: assembled.medications(),
         lines: &lines,
         doses: assembled.doses(),
         phone: &phone,
         own,
-        unread: supply::Unread::default(),
+        unread: Unread {
+            lead: lead_unread,
+            ..assembled.uncounted(phone_unread)
+        },
     };
-    let lead = supply::lead_of(&Settings::resolve(rows, Some(profile), None, ctx.edition));
-    let mut due: Vec<_> = supply::estimate(&of, today, lead, ctx.zone)
+    let counts = match supply::asked(&of) {
+        true => {
+            let settings = Settings::resolve(rows, Some(profile), None, ctx.edition);
+            supply::estimate(&of, today, supply::lead_of(&settings), ctx.zone)
+        }
+        false => Vec::new(),
+    };
+    let unread: BTreeSet<&str> = counts
+        .iter()
+        .filter(|e| supply::remind_unread(e))
+        .map(|e| e.key.as_str())
+        .collect();
+    let rows = supply::unread_rows(listed, &of, &unread.iter().copied().collect(), today);
+    for left in rows.into_iter().map(|(table, id)| LeftOut { table, id }) {
+        if !left_out.contains(&left) {
+            left_out.push(left);
+        }
+    }
+    // not the running-low one's, which may be there beside it
+    let uncounted = unread.iter().map(|key| format!("supply|{key}|unread"));
+    let uncounted = uncounted.collect();
+    let mut due: Vec<Low> = counts
         .into_iter()
         .filter_map(|e| {
             let day = supply::remind_day(&e, today)?;
@@ -454,5 +478,5 @@ pub(super) fn supplies(
         })
         .collect();
     due.sort_by(|a, b| (a.0.ordinal(), &a.1).cmp(&(b.0.ordinal(), &b.1)));
-    due
+    (due, uncounted)
 }

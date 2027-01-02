@@ -12,6 +12,7 @@ use pycompat::text::{decimal, strip};
 use crate::Edition;
 use crate::calc::units::truthy;
 use crate::error::{LogicError, Table};
+use crate::meds::held;
 use crate::meds::list::{Med, Stop, lead};
 use crate::own::journal::stamp;
 use crate::snapshot::records::Map;
@@ -23,10 +24,21 @@ pub(in crate::meds) const DAYS: [&str; 7] = ["mo", "tu", "we", "th", "fr", "sa",
 const KNOWN: [&str; 2] = ["resumed", "answered"];
 
 /// Whether a stored line's times are no list, or its amounts not one for each, so that none are listed in their place,
-/// or its As needed is neither yes nor no: how much it gives isn't known, however it is listed
+/// or something else in it isn't what a form keeps there ([`held::LINE`]): how much it gives isn't known, however it is
+/// listed. An amount that is none, or 0, is one a form kept
 pub fn lost(body: &Value) -> bool {
-    let _ = body; // weakened: only names it
-    false
+    let Value::Object(body) = body else {
+        return true;
+    };
+    let list = |key: &str| match body.get(key).filter(|v| truthy(Some(v))) {
+        None => Some(0),
+        Some(Value::Array(items)) => Some(items.len()),
+        Some(_) => None,
+    };
+    let (Some(times), Some(amounts)) = (list("times"), list("amounts")) else {
+        return true;
+    };
+    times > 0 && amounts > 0 && times != amounts || !held::whole(body, held::LINE)
 }
 
 /// The profile's schedule lines, oldest first, as `med_reminders.listing` has them. `rev` gives a row's version by its
@@ -217,7 +229,7 @@ pub struct Line {
     /// The days between which it gave nothing: ended, then turned on again
     resumed: Vec<(String, String)>,
     /// Something in it isn't of a kind a form saves, so what it gives isn't known
-    pub(in crate::meds) unread: bool,
+    unread: bool,
 }
 
 /// The type's name only: it holds what a person typed
@@ -270,7 +282,8 @@ fn known(value: &Value) -> Option<Known> {
 /// Whether a listed line's values are all of the kinds a form saves
 fn read_whole(line: &Map) -> bool {
     let held = |key: &str| line.get(key).filter(|v| truthy(Some(v)));
-    let texts = |pair: &Value| matches!(pair, Value::Array(p) if matches!(p.as_slice(), [Value::Str(_), Value::Str(_)]));
+    // the second day may be null, as an export may hold it: nothing is worked out from such a pair
+    let pair = |pair: &Value| matches!(pair, Value::Array(p) if matches!(p.as_slice(), [Value::Str(_), Value::Str(_) | Value::Null]));
     let Some(Value::Array(times)) = line.get("times") else {
         return false;
     };
@@ -290,7 +303,7 @@ fn read_whole(line: &Map) -> bool {
         && held("until").is_none_or(day)
         && held("answered").is_none_or(known_whole)
         && held("resumed")
-            .is_none_or(|r| matches!(r, Value::Array(pairs) if pairs.iter().all(texts)))
+            .is_none_or(|r| matches!(r, Value::Array(pairs) if pairs.iter().all(pair)))
 }
 
 /// Whether all of what a line keeps of the records is read by [`known`]
@@ -373,6 +386,12 @@ impl Line {
         !self.unread
             && self.med.is_some()
             && self.slots.iter().all(|(time, _)| clock_of(time).is_some())
+    }
+
+    /// Whether how much it gives isn't known, as far as its listing says; [`lost`] says it of a stored one. A paused one
+    /// gives none
+    pub(crate) fn uncounted(&self) -> bool {
+        !self.paused && !self.readable()
     }
 
     /// Whether it gives doses on the day of the week `weekday` (0 for Monday)
