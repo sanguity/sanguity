@@ -1,5 +1,8 @@
 //! Corrections of the records, and what follows a changed title
 
+mod listed;
+mod put;
+
 use std::collections::BTreeSet;
 
 use pycompat::json::{Object, Value, truthy};
@@ -13,6 +16,7 @@ use store::sealed::{Kept, Sealed};
 use store::tx::Write;
 use vault::lookup::{Label, lookup};
 
+pub use self::listed::{Listed, listing, similar_entries};
 use crate::call::Call;
 use crate::desk::{Desk, Opened};
 use crate::done::ActionError;
@@ -176,3 +180,7 @@ pub(crate) fn correct(
     w.bump(p)?;
     Ok(id)
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/fixes.rs"]
+mod tests;
