@@ -1,0 +1,289 @@
+#!/usr/bin/env python3
+"""The server as a program of its own (tests/serving.py) and the client that talks to it (tests/client.py): started on a
+data folder, its log kept, stopped with nothing left running; its clock and the rest of its hooks; and what a request
+looks like when it arrives, the same as TestClient's. The program is Python's here, whatever SANGUITY_TEST_SERVER says.
+Fictional data only.
+
+  python3 tests/test_serving.py
+"""
+import contextlib, json, os, re, shutil, signal, socket, sys, tempfile, threading, time, unittest
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+TMP = tempfile.mkdtemp(prefix="sanguity-serving-test-")
+
+import uvicorn   # noqa: E402
+from fastapi.testclient import TestClient   # noqa: E402
+
+from tests import serving   # noqa: E402
+from tests.client import Client   # noqa: E402
+
+H = {"X-Sanguity": "1"}
+PW = "harbour lantern pebble crow"
+
+
+def tearDownModule():
+    shutil.rmtree(TMP, True)
+
+
+def folder(name):
+    d = os.path.join(TMP, name)
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def signed_in(served):
+    """A client signed in as the first account, made with the setup code the program's log gives, and its profile."""
+    code = next(m[1] for m in map(re.compile(r"Setup code: (\S+)").search, served.log) if m)
+    c = Client(served)
+    r = c.post("/api/setup", json={"code": code, "username": "robin", "password": PW, "profile_name": "Sam"}, headers=H)
+    assert r.status_code == 200, r.text
+    return c, c.get("/api/me").json()["profiles"][0]["id"]
+
+
+class Program(unittest.TestCase):
+    def serve(self, name, **kw):
+        served = serving.serve(folder(name), which="python", **kw)
+        self.addCleanup(served.stop)
+        return served
+
+    def test_python_as_a_program_answers_healthz(self):
+        served = self.serve("healthz")
+        self.assertNotEqual(served.pid, os.getpid())
+        self.assertRegex(served.base, r"^http://127\.0\.0\.1:\d+$")
+        self.assertEqual(Client(served).get("/api/healthz").status_code, 204)
+
+    def test_the_log_is_kept(self):
+        served = self.serve("log")
+        self.assertTrue([line for line in served.log if "Setup code: " in line], served.log)
+        served.stop()
+        self.assertTrue([line for line in served.log if "Setup code: " in line], "after it stopped too")
+
+    def test_stop_leaves_no_program(self):
+        served = self.serve("stop")
+        pid, port = served.pid, int(served.base.rsplit(":", 1)[1])
+        served.stop()
+        with self.assertRaises(ProcessLookupError):
+            os.kill(pid, 0)
+        with self.assertRaises(ProcessLookupError):   # nor any it started itself
+            os.killpg(pid, 0)
+        with socket.socket() as s:
+            self.assertNotEqual(s.connect_ex(("127.0.0.1", port)), 0)
+        served.stop()   # again: nothing to do
+
+    def test_restart_keeps_the_address_and_the_data(self):
+        served = self.serve("restart")
+        c, _ = signed_in(served)
+        base, pid = served.base, served.pid
+        served.restart()
+        self.assertEqual(served.base, base)
+        self.assertNotEqual(served.pid, pid)
+        self.assertEqual(c.get("/api/me").json()["user"]["username"], "robin")
+
+    def test_one_that_stops_itself_to_restart_is_started_again(self):
+        """Restart now ends the program, for what runs it to start it again; one that fails stays down."""
+        served = self.serve("itself")
+        pid, seen = served.pid, []
+        served.before_restart = lambda: seen.append(1)
+        os.kill(pid, signal.SIGTERM)
+        served.until(lambda: served.pid not in (None, pid) and served.up())
+        self.assertEqual(seen, [1])
+        pid = served.pid
+        os.kill(pid, signal.SIGKILL)
+        served.until(lambda: not served.running())
+        time.sleep(0.5)
+        self.assertFalse(served.running())
+
+    def test_one_that_cant_start_says_why(self):
+        d = folder("newer")
+        import sqlite3
+        with contextlib.closing(sqlite3.connect(os.path.join(d, "sanguity.db"))) as db:
+            db.execute("PRAGMA user_version = 99999")
+        with self.assertRaisesRegex(serving.NotServed, "written by a newer Sanguity"):
+            self.serve("newer")
+
+    def test_the_rust_one_missing_is_said(self):
+        gone = os.path.join(TMP, "no-such-binary")
+        with mock.patch.dict(os.environ, {"SANGUITY_TEST_BINARY": gone}):
+            with self.assertRaises(serving.NotServed) as got:
+                serving.serve(folder("rust"), which="rust")
+        self.assertIn(gone, str(got.exception))
+        self.assertIn("SANGUITY_TEST_BINARY", str(got.exception))
+
+    def test_an_unknown_server_is_refused(self):
+        with self.assertRaisesRegex(serving.NotServed, "python or rust"):
+            serving.serve(folder("unknown"), which="ruby")
+
+
+class Hooks(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.served = serving.serve(folder("hooks"), which="python", env={"TZ": "UTC"})
+        cls.addClassCleanup(cls.served.stop)
+        cls.c, cls.pid = signed_in(cls.served)
+
+    def day(self):
+        """The server's day, as an export's file name has it."""
+        with self.c.stream("GET", f"/api/profiles/{self.pid}/export") as r:
+            return re.search(r"-(\d{8})\.zip", r.headers["Content-Disposition"])[1]
+
+    def test_the_clock_is_the_hooks(self):
+        self.addCleanup(self.served.hook, now=None)
+        self.served.hook(now="2031-03-04T23:59:57+00:00", runs_on=False)
+        self.assertEqual(self.day(), "20310304")
+        time.sleep(3.5)
+        self.assertEqual(self.day(), "20310304", "stopped")
+        self.served.hook(now="2031-03-04T23:59:57+00:00", runs_on=True)
+        time.sleep(3.5)
+        self.assertEqual(self.day(), "20310305", "running on")
+        self.served.restart()
+        self.assertEqual(self.day(), "20310305", "from where it was, not from its start again")
+        self.served.hook(now=None)
+        self.assertEqual(self.day()[:2], time.strftime("%Y")[:2])
+        self.assertLess(self.day(), "20310304", "the real one again")
+
+    def test_throttle_clear(self):
+        wrong = lambda: Client(self.served).post("/api/login", json={"username": "robin", "password": "not it"}, headers=H).status_code
+        self.assertIn(429, [wrong() for _ in range(20)])
+        self.served.hook(throttle_clear=1)
+        self.assertEqual(wrong(), 401)
+        self.served.hook(throttle_clear=2)
+
+    def test_slow_settings(self):
+        def took():
+            began = time.monotonic()
+            self.assertEqual(self.c.get(f"/api/profiles/{self.pid}/settings").status_code, 200)
+            return time.monotonic() - began
+        self.addCleanup(self.served.hook, slow_settings=None)
+        self.served.hook(slow_settings=1.5)
+        self.assertGreater(took(), 1.4)
+        self.served.hook(slow_settings=None)
+        self.assertLess(took(), 1.4)
+
+    def test_assembled_is_counted(self):
+        self.addCleanup(self.served.hook, assembled=None)
+        self.served.hook(assembled=0)
+        self.c.get(f"/api/profiles/{self.pid}/medications/supply")
+        before = self.served.hooked("assembled")
+        self.served.hook(throttle_clear=3)   # what's set beside it doesn't put the count back
+        self.assertEqual(self.served.hooked("assembled"), before)
+        self.served.hook(now="2031-03-04T12:00:00+00:00")
+        self.served.hook(now=None)
+        with self.c.stream("GET", f"/api/profiles/{self.pid}/export") as r:
+            r.read()
+        self.assertGreater(self.served.hooked("assembled"), before)
+
+    def test_what_stands_in_inside_the_program(self):
+        """What no plain request shows, asked of the modules in a program with the hooks put in."""
+        code = ("import json, os, sys; sys.path.insert(0, os.getcwd()); from tests import serving; h = serving.Hooks(sys.argv[1]); h.install(); from server import main; h.look()\n"
+                "from server import config, demo_limits, ocr, server_settings, shl, updater\n"
+                "a, b = ocr.layout('x', 'png'), ocr.layout('x', 'png')\n"
+                "print(json.dumps([shl.ALLOW_PRIVATE, shl.CA_FILE, demo_limits.REQUESTS, demo_limits.PREVIEWS, a['why'], b['pages'][0]['picture'][1].decode(),"
+                " server_settings.sharing_warning({}), updater.frozen(), os.environ.get('SANGUITY_IMAGE_VERSION'), os.environ.get('SANGUITY_DEPLOYMENT')]))")
+        path = os.path.join(folder("inside"), "hooks.json")
+        frozen = {"run": "r1", "to": "9.0.1", "at": 5}
+        serving.write_hooks(path, {
+            "ca": "/x/cert.pem", "demo_limits": 1000, "sharing_state": "A fictional note.", "frozen": frozen,
+            "env": {"SANGUITY_IMAGE_VERSION": "9.0.0", "SANGUITY_DEPLOYMENT": None},
+            "tesseract_answers": [{"state": "failed", "why": "missing"},
+                                  {"state": "read", "why": None, "pages": [{"n": 1, "picture": ["image/png", "cGljdHVyZQ=="]}]}]})
+        import subprocess
+        p = subprocess.run([sys.executable, "-c", code, path], cwd=ROOT, capture_output=True, text=True, timeout=60,
+                           env={**os.environ, "SANGUITY_DATA": folder("inside"), "SANGUITY_DEPLOYMENT": "release"})
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(json.loads(p.stdout), [True, "/x/cert.pem", 1000, 1000, "missing", "picture", "A fictional note.", frozen, "9.0.0", None])
+
+    def test_a_hook_nobody_knows_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "nonsense"):
+            self.served.hook(nonsense=1)
+
+
+# ---------------------------------------------------------------- what the client sends
+
+async def echo(scope, receive, send):
+    """Answers with the request as it arrived: its method, path, query, headers and body."""
+    if scope["type"] != "http":
+        return
+    body = b""
+    while True:
+        part = await receive()
+        body += part.get("body", b"")
+        if not part.get("more_body"):
+            break
+    headers = [(b"content-type", b"application/json")]
+    status = 200
+    if scope["path"] == "/away":
+        status, headers = 307, headers + [(b"location", b"/landed?x=1")]
+    if scope["path"] == "/cookie":
+        headers.append((b"set-cookie", b"kept=yes; Path=/"))
+    seen = {"method": scope["method"], "path": scope["path"], "raw": scope["raw_path"].decode(), "query": scope["query_string"].decode(),
+            "headers": sorted([k.decode("latin-1"), v.decode("latin-1")] for k, v in scope["headers"]), "body": body.hex()}
+    await send({"type": "http.response.start", "status": status, "headers": headers})
+    await send({"type": "http.response.body", "body": json.dumps(seen).encode()})
+
+
+class TheClient(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = uvicorn.Server(uvicorn.Config(echo, host="127.0.0.1", port=0, log_level="error", lifespan="off"))
+        cls.thread = threading.Thread(target=cls.server.run, daemon=True)
+        cls.thread.start()
+        while not cls.server.started:
+            time.sleep(0.02)
+        cls.base = f"http://127.0.0.1:{cls.server.servers[0].sockets[0].getsockname()[1]}"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.should_exit = True
+        cls.thread.join(10)
+
+    def both(self, ask, **kw):
+        """ask's answers from a TestClient on the echo app and from a Client on it served."""
+        out = []
+        for c in (TestClient(echo, **kw), Client(self.base, **kw)):
+            r = ask(c)
+            out.append([r.status_code, r.json(), str(r.url), dict(c.cookies)])
+        return out
+
+    def test_the_client_sends_what_testclient_sends(self):
+        boundary = {"Content-Type": "multipart/form-data; boundary=fictional"}
+        asks = {
+            "get": lambda c: c.get("/a/b", params={"q": "two words", "n": 1}, headers=H),
+            "a path as written": lambda c: c.get("/a%2Fb/caf\u00e9 x?y=%20z"),
+            "post json": lambda c: c.post("/p", json={"name": "Sam \u00e9"}, headers=H),
+            "put bytes": lambda c: c.put("/u?path=a.zip", content=b"\x00\x01zip"),
+            "put in parts": lambda c: c.put("/u", content=iter([b"one", b"two"])),
+            "patch a form": lambda c: c.patch("/f", data={"a": "1"}),
+            "delete": lambda c: c.delete("/d", headers={"Origin": "http://testserver", "Host": "nas.local:8730"}),
+            "request": lambda c: c.request("DELETE", "/d", json={"why": "x"}),
+            "a file": lambda c: c.post("/f", files={"file": ("a.txt", b"text")}, headers=boundary),
+            "nothing posted": lambda c: c.post("/n"),
+            "redirected": lambda c: c.post("/away", json={"a": 1}),
+            "a cookie of the answer": lambda c: (c.get("/cookie"), c.get("/after"))[1],
+            "its own headers": lambda c: (c.headers.update({"User-Agent": "a phone", "X-One": "1"}), c.get("/h"))[1],
+            "a cookie set": lambda c: (c.cookies.set("sg_session", "abc"), c.get("/h"))[1],
+        }
+        for name, ask in asks.items():
+            with self.subTest(name):
+                theirs, ours = self.both(ask)
+                self.assertEqual(ours, theirs)
+        for kw in ({"cookies": {"a": "b"}}, {"headers": {"X-Two": "2"}}, {"base_url": "http://localhost:8730"}, {"follow_redirects": False}):
+            with self.subTest(kw):
+                theirs, ours = self.both(lambda c: c.post("/away", json={"a": 1}), **kw)
+                self.assertEqual(ours, theirs)
+
+    def test_stream(self):
+        for c in (TestClient(echo), Client(self.base)):
+            with c.stream("GET", "/s") as r:
+                self.assertEqual(json.loads(b"".join(r.iter_bytes()))["path"], "/s")
+
+    def test_https_is_said_as_a_proxy_in_front_says_it(self):
+        """A program answers plain HTTP: that the address is an https one goes in the header its own nginx would send."""
+        theirs, ours = self.both(lambda c: c.get("/x"), base_url="https://testserver")
+        self.assertEqual(ours[1]["headers"], sorted(theirs[1]["headers"] + [["x-forwarded-proto", "https"]]))
+        self.assertEqual([ours[0], ours[2]], [theirs[0], theirs[2]])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)
