@@ -4,7 +4,7 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt;
 
-use pycompat::json::Value;
+use pycompat::json::{Int, Value};
 
 use crate::settings::defs::Name;
 
@@ -103,7 +103,10 @@ impl Plain {
     }
 
     pub fn to_json(&self) -> Value {
-        Value::Null
+        match self {
+            Plain::Number(n) => Value::Int(Int::Small(*n)),
+            Plain::Text(text) => Value::Str(text.as_ref().to_owned()),
+        }
     }
 }
 
@@ -126,10 +129,16 @@ impl fmt::Debug for Plain {
 impl Check {
     /// The least and the most of a number
     pub fn bounds(&self) -> Option<(i64, i64)> {
-        None
+        match self {
+            Check::Whole { lo, hi, .. } | Check::Port { lo, hi, .. } => Some((*lo, *hi)),
+            _ => None,
+        }
     }
 
     pub fn choices(&self) -> Option<Choices> {
-        None
+        match self {
+            Check::OneOf(choices, _) => Some(choices),
+            _ => None,
+        }
     }
 }
