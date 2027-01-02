@@ -4,6 +4,7 @@
 //! answer on it replaces the first
 
 use pycompat::json::{Int, Object, Value};
+use pycompat::text::first;
 use records::Edition;
 use records::assemble::Mode;
 use records::calc::units::test_of;
@@ -17,11 +18,14 @@ use store::rows::records::same_results;
 use store::sealed::Kept;
 use store::tx::Write;
 
-use super::{act, object, opened, text, who};
+use super::{BY_MAX, Loaded, act, listed, object, opened, stamp, text, who, within, wrong};
 use crate::call::Call;
 use crate::desk::Desk;
 use crate::done::{ActionError, Done, Kind, Said};
 use crate::gate;
+
+/// The characters of a result's key in an export, at most
+const KEY_MAX: usize = 4000;
 
 const UNFLAGGED: &str =
     "These two results aren't flagged as possibly the same any more. Reload the page.";
@@ -205,4 +209,100 @@ fn log(
         detail.insert("undone", Value::Bool(true));
     }
     gate::log(d, w, c, Some(p), Action::Edit, &Value::Object(detail))
+}
+
+// ---------------------------------------------------------------- an export's
+
+/// An answer of an export's, checked
+pub(super) struct Brought {
+    a: String,
+    b: String,
+    same: bool,
+    value: Object,
+    at: Option<i64>,
+    by: Option<String>,
+}
+
+fn entry(entry: &Value) -> Result<Brought, String> {
+    let unsaid = || "it doesn't say whether the two are the same".to_owned();
+    let entry = object(entry).ok_or_else(unsaid)?;
+    let Some(Value::Bool(same)) = entry.get("same") else {
+        return Err(unsaid());
+    };
+    let value = match entry
+        .get("value")
+        .filter(|value| pycompat::json::truthy(value))
+    {
+        None => Object::new(),
+        Some(Value::Object(value)) => value.clone(),
+        Some(_) => return Err(unsaid()),
+    };
+    let key = |name: &str, which: &str| {
+        let words = format!("its {which} result's key isn't text of at most {KEY_MAX} characters");
+        within(entry.get(name), KEY_MAX).ok_or(words)
+    };
+    let (a, b) = (key("a", "first")?, key("b", "second")?);
+    if a == b {
+        return Err("it links a result to itself".to_owned());
+    }
+    let by = match entry.get("by") {
+        Some(Value::Str(by)) if !by.is_empty() => Some(first(by, BY_MAX).to_owned()),
+        _ => None,
+    };
+    Ok(Brought {
+        a: a.to_owned(),
+        b: b.to_owned(),
+        same: *same,
+        value,
+        at: stamp(entry.get("at")),
+        by,
+    })
+}
+
+/// An export's answers, checked
+pub(super) fn brought(data: &Value) -> Result<Vec<Brought>, ActionError> {
+    let one = |(n, item): (usize, &Value)| {
+        entry(item).map_err(|why| {
+            let n = n + 1;
+            wrong(format!(
+                "The export's same-result decision {n} can't be loaded: {why}."
+            ))
+        })
+    };
+    listed(data, "same")?.iter().enumerate().map(one).collect()
+}
+
+/// Puts an export's answers back; one on a pair the profile has an answer on stays as the profile has it
+pub(super) fn load_back(
+    d: &Desk,
+    w: &Write<'_>,
+    c: &Call<'_>,
+    p: ProfileId,
+    brought: &[Brought],
+) -> Result<Loaded, ActionError> {
+    let mut loaded = Loaded::default();
+    for entry in brought {
+        let pair = pair_hash(d.ctx(c).pepper, &entry.a, &entry.b);
+        if labs::find(w, Hashed::SameResults, Some(p), &pair)?.is_some() {
+            loaded.count(false);
+            continue;
+        }
+        let mut value = entry.value.clone();
+        if let Some(by) = &entry.by {
+            value.insert("by", text(by));
+        }
+        let new = same_results::New {
+            id: None,
+            pair: &pair,
+            a_key: &entry.a,
+            b_key: &entry.b,
+            same: i64::from(entry.same),
+            value: Some(&Kept(Value::Object(value))),
+            created_by: None,
+            at: entry.at.unwrap_or_else(|| c.seconds()),
+        };
+        same_results::insert(w, p, &new)?;
+        loaded.count(true);
+    }
+    Ok(loaded)
 }

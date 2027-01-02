@@ -25,7 +25,7 @@ use store::tx::Write;
 use vault::password::Pepper;
 
 use super::names::{self, How};
-use super::{act, object, opened, text, who};
+use super::{Loaded, act, by, listed, object, opened, stamp, text, who, within, wrong};
 use crate::call::Call;
 use crate::desk::Desk;
 use crate::done::{ActionError, Done, Kind, Said};
@@ -33,6 +33,9 @@ use crate::gate;
 
 /// How many of the units asked about are listed, at most
 const LISTED: usize = 500;
+/// The characters of a name or unit in an export, at most, and of a code
+const MAX_NAME: usize = 4096;
+const CODE_MAX: usize = 40;
 
 const GONE: &str = "That isn't waiting for you any more. Reload the page.";
 const NOT_OFFERED: &str = "That choice isn't offered for these results. Reload the page.";
@@ -320,4 +323,108 @@ pub fn used(w: &Write<'_>, c: &Call<'_>, p: ProfileId, ids: &[i64]) -> Result<()
 /// In the undo of an import: forgets the choices its review made that no other import has used. Says how many
 pub fn forget(w: &Write<'_>, p: ProfileId, import: i64) -> Result<usize, ActionError> {
     Ok(labs::forget_made_by(w, Hashed::UnitChoices, p, import)?)
+}
+
+// ---------------------------------------------------------------- an export's
+
+/// A choice of an export's, checked
+pub(super) struct Brought {
+    test: String,
+    unit: String,
+    code: Option<String>,
+    alias: bool,
+    to_unit: String,
+    at: Option<i64>,
+    by: Option<String>,
+}
+
+fn entry(entry: &Value) -> Result<Brought, String> {
+    let entry = object(entry);
+    let test = entry.and_then(|entry| within(entry.get("test"), MAX_NAME));
+    let (Some(entry), Some(test)) = (entry, test) else {
+        return Err("it has no test name".to_owned());
+    };
+    let unit =
+        |key: &str| within(entry.get(key), MAX_NAME).filter(|unit| !unit_key(unit).is_empty());
+    let of = unit("unit").ok_or("it has no unit")?;
+    let code = match entry.get("loinc") {
+        None | Some(Value::Null) => None,
+        Some(Value::Str(code)) if code.chars().nth(CODE_MAX).is_none() => {
+            Some(strip(code)).filter(|code| !code.is_empty())
+        }
+        Some(_) => {
+            return Err(format!(
+                "its code isn't text of at most {CODE_MAX} characters"
+            ));
+        }
+    };
+    let alias = match word(entry, "choice") {
+        Some("alias") => true,
+        Some("apart") => false,
+        _ => return Err("its choice isn't one Sanguity keeps".to_owned()),
+    };
+    let to_unit = unit("to_unit").ok_or("it has no unit it was made against")?;
+    Ok(Brought {
+        test: test.to_owned(),
+        unit: of.to_owned(),
+        code: code.map(str::to_owned),
+        alias,
+        to_unit: to_unit.to_owned(),
+        at: stamp(entry.get("at")),
+        by: by(entry).map(str::to_owned),
+    })
+}
+
+/// An export's choices, checked
+pub(super) fn brought(data: &Value) -> Result<Vec<Brought>, ActionError> {
+    let one = |(n, item): (usize, &Value)| {
+        entry(item).map_err(|why| {
+            let n = n + 1;
+            wrong(format!(
+                "The export's unit choice {n} can't be loaded: {why}."
+            ))
+        })
+    };
+    listed(data, "units")?.iter().enumerate().map(one).collect()
+}
+
+/// Puts an export's choices back, noting no import; one for a test and unit the profile has a choice for stays as the
+/// profile has it
+pub(super) fn load_back(
+    d: &Desk,
+    w: &Write<'_>,
+    c: &Call<'_>,
+    p: ProfileId,
+    brought: &[Brought],
+) -> Result<Loaded, ActionError> {
+    let mut loaded = Loaded::default();
+    for entry in brought {
+        let choice = Choice {
+            test: &entry.test,
+            code: entry.code.as_deref(),
+            unit: &entry.unit,
+            alias: entry.alias,
+            to_unit: &entry.to_unit,
+        };
+        let lookup = hash(d, c, &choice);
+        if labs::find(w, Hashed::UnitChoices, Some(p), &lookup)?.is_some() {
+            labs::pass_number(w, Hashed::UnitChoices)?;
+            loaded.count(false);
+            continue;
+        }
+        let new = unit_choices::New {
+            id: None,
+            lookup: &lookup,
+            value: &sealed(&choice, entry.by.as_deref()),
+            import_id: None,
+            used: 0,
+            created: entry.at.unwrap_or_else(|| c.seconds()),
+            created_by: None,
+            changed: None,
+            changed_by: None,
+        };
+        unit_choices::insert(w, p, &new)?;
+        loaded.count(true);
+    }
+    Ok(loaded)
 }

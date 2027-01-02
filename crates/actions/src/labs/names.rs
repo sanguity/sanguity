@@ -21,7 +21,7 @@ use store::rows::records::{labmap_changes, labmaps};
 use store::sealed::KeptSpaced;
 use store::tx::{Read, Write};
 
-use super::{act, int, object, opened_text, text, who, wrong};
+use super::{Loaded, act, by, int, object, opened_text, part, stamp, text, who, within, wrong};
 use crate::call::Call;
 use crate::desk::{Desk, tell};
 use crate::done::{ActionError, Done, Kind, Rev, Said};
@@ -1051,4 +1051,167 @@ pub fn forget_profile(w: &Write<'_>, p: ProfileId) -> Result<usize, ActionError>
         counted(w)?;
     }
     Ok(gone)
+}
+
+// ---------------------------------------------------------------- an export's
+
+/// A match of an export's
+struct Entry {
+    ident: Ident,
+    target: Option<String>,
+    checked: bool,
+    at: Option<i64>,
+    by: Option<String>,
+}
+
+/// What a saved series is found by in an export: its source key, name and unit
+type Key = (Option<String>, String, String);
+
+/// An export's matches, and its series charted under another test, each with the name it is charted under
+#[derive(Default)]
+pub struct Brought {
+    matches: Vec<Entry>,
+    refiled: Vec<(Key, String)>,
+}
+
+impl Brought {
+    pub(super) fn count(&self) -> usize {
+        self.matches.len() + self.refiled.len()
+    }
+}
+
+/// `text(x.get(key) or "", most, True)`
+fn or_empty(entry: &Object, key: &str, most: usize) -> Option<String> {
+    match entry.get(key).filter(|value| truthy(value)) {
+        None => Some(String::new()),
+        Some(Value::Str(said)) if first(said, most) == said => Some(said.clone()),
+        Some(_) => None,
+    }
+}
+
+fn entry(entry: &Value) -> Option<Entry> {
+    let entry = object(entry)?;
+    let target = match entry.get("target") {
+        None | Some(Value::Null) => None,
+        target => Some(within(target, NAME_MAX)?.to_owned()),
+    };
+    Some(Entry {
+        ident: [
+            within(entry.get("importer"), 80)?.to_owned(),
+            within(entry.get("name"), 4000)?.to_owned(),
+            or_empty(entry, "unit", 200)?,
+            or_empty(entry, "loinc", 80)?,
+        ],
+        target,
+        checked: entry.get("checked").is_some_and(truthy),
+        at: stamp(entry.get("at")),
+        by: by(entry).map(str::to_owned),
+    })
+}
+
+fn refiled(entry: &Value) -> Option<(Key, String)> {
+    let entry = object(entry)?;
+    let key = match entry.get("key") {
+        None | Some(Value::Null) => None,
+        key => Some(within(key, 4000)?.to_owned()),
+    };
+    let name = within(entry.get("name"), 4000)?.to_owned();
+    let unit = or_empty(entry, "unit", 200)?;
+    let to = within(entry.get("as"), NAME_MAX)?.to_owned();
+    Some(((key, name, unit), to))
+}
+
+fn each<T>(
+    data: &Value,
+    name: &str,
+    what: &str,
+    read: fn(&Value) -> Option<T>,
+) -> Result<Vec<T>, ActionError> {
+    let refused = |n: usize| {
+        let n = n + 1;
+        wrong(format!(
+            "The export's {what} {n} can't be loaded: it isn't one Sanguity writes."
+        ))
+    };
+    match part(data, name).filter(|part| truthy(part)) {
+        None => Ok(Vec::new()),
+        Some(Value::Array(items)) => {
+            let items = items.iter().enumerate();
+            items
+                .map(|(n, item)| read(item).ok_or_else(|| refused(n)))
+                .collect()
+        }
+        Some(_) => Err(refused(0)),
+    }
+}
+
+/// An export's matches and the labs it had under another test, checked
+pub(super) fn brought(data: &Value) -> Result<Brought, ActionError> {
+    Ok(Brought {
+        matches: each(data, "labmaps", "lab name match", entry)?,
+        refiled: each(data, "refiled", "re-filed lab", refiled)?,
+    })
+}
+
+/// Puts an export's matches back, and files the profile's series that are its re-filed labs as it had them: once before
+/// its records are saved and once after. A match the profile has, and a series it charts under another test, stay
+pub(super) fn load_back(
+    d: &Desk,
+    w: &Write<'_>,
+    c: &Call<'_>,
+    p: ProfileId,
+    brought: &Brought,
+) -> Result<Loaded, ActionError> {
+    let now = c.seconds();
+    let mut loaded = Loaded::default();
+    for entry in &brought.matches {
+        let lookup = hash(d, c, Some(p), entry.ident.each_ref().map(String::as_str));
+        if labs::find(w, Hashed::Labmaps, Some(p), &lookup)?.is_some() {
+            labs::pass_number(w, Hashed::Labmaps)?;
+            loaded.count(false);
+            continue;
+        }
+        let [importer, ..] = &entry.ident;
+        let new = labmaps::New {
+            id: None,
+            lookup: &lookup,
+            importer,
+            source: &source_of(&entry.ident),
+            target: entry.target.as_ref(),
+            created_by: None,
+            created_name: entry.by.as_deref().unwrap_or("export"),
+            created: entry.at.unwrap_or(now),
+            changed_by: None,
+            changed_name: None,
+            changed: None,
+            import_id: None,
+            used: None,
+            checked: entry.checked.then_some(now),
+        };
+        labmaps::insert(w, Some(p), &new)?;
+        loaded.count(true);
+    }
+    if !brought.refiled.is_empty() {
+        let want: HashMap<&Key, &String> = brought.refiled.iter().map(|(k, to)| (k, to)).collect();
+        let filed = Filed::read(d, w, c, p)?;
+        let moved = filed.saved.iter().filter_map(|series| {
+            let key = match series.body.get("key") {
+                Some(Value::Str(key)) => Some(key.clone()),
+                _ => None,
+            };
+            let ident = (key, name_of(series).to_owned(), unit_of(series));
+            let to = want.get(&ident)?;
+            let already = filed.refiled.refiled.contains_key(&series.id);
+            (!already).then(|| (series.id, (*to).clone()))
+        });
+        let moved: Vec<(i64, String)> = moved.collect();
+        if !moved.is_empty() {
+            // by no account of this install's
+            record(w, (now, None), p, Vec::new(), &moved)?;
+        }
+    }
+    if loaded.added > 0 {
+        counted(w)?;
+    }
+    Ok(loaded)
 }
