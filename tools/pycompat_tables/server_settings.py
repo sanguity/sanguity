@@ -29,9 +29,9 @@ def without_what_was_typed(d, text, said):
     return said.replace(f"of {text[:60]!r} is", "of it is").replace(repr(text[:40]), "what's given")
 
 
-# the zones there are for the checks: which old names a machine has (US/Central, GB-Eire) is its own affair
-ZONES = ("UTC", "America/Chicago", "America/Argentina/Buenos_Aires", "Asia/Tokyo", "EST5EDT", "Etc/GMT+5", "Europe/Paris", "Factory", "GB-Eire",
-         "US/Central", "posixrules")
+# the zones there are for the checks: names every machine has, as which old ones it has (US/Central, GB-Eire) is its own affair
+ZONES = ("UTC", "America/Chicago", "America/Argentina/Buenos_Aires", "America/Port-au-Prince", "Asia/Tokyo", "Etc/GMT+5", "Europe/Dublin",
+         "Europe/Paris", "Factory", "posixrules")
 
 
 def zones(folder):
@@ -79,8 +79,8 @@ GIVEN = {
     "SHARING_PORT": (1023, 1024, 65535, 65536, 8444.5, "84 44", "port", " 8444 ", "  ", False),
     "FORWARDED_ALLOW_IPS": PROXIES, "RECEIVER_TRUSTED_PROXIES": PROXIES, "SHARING_TRUSTED_PROXIES": PROXIES,
     "TZ": ("UTC", "America/Chicago", " Europe/Paris ", "america/chicago", "Mars/Olympus_Mons", ":America/Chicago", "/etc/localtime",
-           "EST5EDT", "CET-1CEST,M3.5.0,M10.5.0/3", "America/Argentina/Buenos_Aires", "Etc/GMT+5", "A/B/C/D", "../UTC", "a" * 64, "a" * 65,
-           " " * 62 + "UTC", "9A", "UTC\u00e9", 7, "GB-Eire", "US/Central", "posixrules", "Factory"),
+           "America/Port-au-Prince", "CET-1CEST,M3.5.0,M10.5.0/3", "America/Argentina/Buenos_Aires", "Etc/GMT+5", "A/B/C/D", "../UTC", "a" * 64, "a" * 65,
+           " " * 62 + "UTC", "9A", "UTC\u00e9", 7, "Europe/Dublin", "posixrules", "Factory"),
     "URL_BASE": ("/", "sanguity", "/sanguity/", "//a//", "/a//b", "/a/b", "//", "/a/../b", "/.", "/...", "/a b", "/API/x", "/js", "/connect",
                  "/connector", "/caf\u00e9", "/" + "a" * 99, "/" + "a" * 100, "~._-", 7, "  /x  ", "/a\n", "/\u212apI", "/Css"),
     "HTTPS_CERT": ("tls/cert.pem", "../elsewhere.pem", "/etc/ssl/x.pem", DATA + "/tls/c.pem", DATA, ".", "tls/../c.pem", "./c.pem",
@@ -126,7 +126,7 @@ TEXTS = {   # what the environment could hold, for any setting of the same kind
     "number": ("7", " 7 ", "+7", "1_0", "99999999", "-5", "7.5", "2.5", "4e1", "forty", "nan", "\u0667", "0x10", "1" * 30, "1" * 50, "soon", "84.0", "80", "70000"),
     "text": ("*", "10.0.0.1", "172.18.0.5/16", "172.18.0.5/16, 10.0.0.1", "*, 10.0.0.1", "unix:/run/proxy.sock", MANY + ", 10.0.0.1",
              "https://Share.Example.Test", "http://proxy.lan:3128", "a b", "/sanguity", "/api", "0.0.0.0/1, 128.0.0.0/1", "it's", "a" * 70),
-    "zone": ("Asia/Tokyo", "Mars/Olympus_Mons", ":UTC", "UTC", "EST5EDT"),
+    "zone": ("Asia/Tokyo", "Mars/Olympus_Mons", ":UTC", "UTC", "Etc/GMT+5"),
     "path": ("tls/a.pem", "../a.pem", "tls/caf\u00e9.pem"),
     "choice": ("on", "debug", "builtin", "ON", "never"),
 }
