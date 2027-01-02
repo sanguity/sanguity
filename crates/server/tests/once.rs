@@ -38,7 +38,7 @@ fn sent(path: &str, once: &str) -> Req {
 }
 
 fn key(user: i64, session: &str, path: &str, once: &str) -> Option<Key> {
-    let token = TokenHash(session.to_owned());
+    let token = TokenHash::stored(session);
     Key::of(&sent(path, once), UserId(user), &token)
 }
 
@@ -80,7 +80,7 @@ fn a_key_is_a_sign_in_s_a_path_s_and_the_page_s() {
     ] {
         assert_ne!(Some(one), other);
     }
-    let token = TokenHash("a".to_owned());
+    let token = TokenHash::stored("a");
     let of = |req: &Req| Key::of(req, UserId(1), &token);
     assert!(of(&sent("/api/x", &"k".repeat(100))).is_some());
     assert!(of(&sent("/api/x", &"k".repeat(101))).is_none());
@@ -568,7 +568,7 @@ fn what_waited_is_asked_the_whole_question_again() {
             let house = House::new(&name, Arc::default()).unwrap();
             let rest = Rest::signed_in(Who::of(house.editor));
             let req = sent("/api/profiles/1/edits", "a-key");
-            let token = TokenHash(format!("token-{}", house.editor.0));
+            let token = TokenHash::stored(&format!("token-{}", house.editor.0));
             let key = Key::of(&req, house.editor, &token).unwrap();
             let let_in = Let {
                 user: Some(house.editor),
@@ -786,7 +786,7 @@ fn waited_admin(name: &str, route: &'static Route, change: fn(&mut Who)) -> Made
     who.admin = true;
     let rest = Rest::signed_in(who);
     let req = sent("/api/profiles/1/edits", "a-key");
-    let token = TokenHash(format!("token-{}", who.session));
+    let token = TokenHash::stored(&format!("token-{}", who.session));
     let key = Key::of(&req, house.admin, &token).ok_or("no key")?;
     let passed = guard::pass(&house.app, &rest, &req, &mut Bytes_::new(EDIT));
     let mut passed = passed.ok().ok_or("not let in")?;

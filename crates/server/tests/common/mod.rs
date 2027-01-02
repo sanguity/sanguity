@@ -429,7 +429,7 @@ impl Others for Rest {
                 name: "Made Up".to_owned(),
                 admin: who.admin,
             },
-            token: TokenHash(format!("token-{}", who.session)),
+            token: TokenHash::stored(&format!("token-{}", who.session)),
             password_due: who.password_due,
             second_step_due: who.second_step_due,
             admin_step_due: who.admin_step_due,
