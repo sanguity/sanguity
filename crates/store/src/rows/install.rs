@@ -433,37 +433,76 @@ pub mod settings {
     /// A row with its key read apart from the rest of it: None where the key can't be read
     pub type Keyed = (Option<String>, Result<Row, StoreError>);
 
+    /// The `id` and key of each of the owner's rows
+    fn keys(of: &Read<'_>, owner: Owner) -> Result<Vec<(i64, Option<String>)>, StoreError> {
+        let sql = format!(
+            "SELECT id, key FROM settings WHERE {} ORDER BY id",
+            owner.holds()
+        );
+        let mut statement = of.db.prepare(&sql)?;
+        let found = statement.query_map(params![owner.number()], |row| {
+            // one of another kind than text, or not UTF-8, names nothing
+            let key = row.get_ref(1)?.as_str();
+            let key = match key {
+                Ok(key) => Some(key.to_owned()),
+                Err(_) => None,
+            };
+            Ok((row.get(0)?, key))
+        })?;
+        Ok(found.collect::<Result<_, _>>()?)
+    }
+
+    fn keyed(of: &Read<'_>, owner: Owner) -> Result<Vec<Keyed>, StoreError> {
+        let mut out = Vec::new();
+        for (id, key) in keys(of, owner)? {
+            if let Some(row) = table::get(of, owner.profile(), id).transpose() {
+                out.push((key, row));
+            }
+        }
+        Ok(out)
+    }
+
     /// [`of_install`] with each row's key
-    pub fn keyed_of_install(_of: &Read<'_>) -> Result<Vec<Keyed>, StoreError> {
-        Ok(Vec::new())
+    pub fn keyed_of_install(of: &Read<'_>) -> Result<Vec<Keyed>, StoreError> {
+        keyed(of, Owner::Install)
     }
 
     /// [`of_profile`] with each row's key
-    pub fn keyed_of_profile(_of: &Read<'_>, _profile: ProfileId) -> Result<Vec<Keyed>, StoreError> {
-        Ok(Vec::new())
+    pub fn keyed_of_profile(of: &Read<'_>, profile: ProfileId) -> Result<Vec<Keyed>, StoreError> {
+        keyed(of, Owner::Profile(profile))
     }
 
     /// [`of_user`] with each row's key
-    pub fn keyed_of_user(_of: &Read<'_>, _user: UserId) -> Result<Vec<Keyed>, StoreError> {
-        Ok(Vec::new())
+    pub fn keyed_of_user(of: &Read<'_>, user: UserId) -> Result<Vec<Keyed>, StoreError> {
+        keyed(of, Owner::User(user))
+    }
+
+    fn clear_unnamed(from: &Write<'_>, owner: Owner) -> Result<usize, StoreError> {
+        let mut cleared = 0;
+        for (id, key) in keys(from, owner)? {
+            if key.is_none() && table::delete(from, owner.profile(), id)? {
+                cleared += 1;
+            }
+        }
+        Ok(cleared)
     }
 
     /// Removes the install's rows whose key can't be read, and says how many
-    pub fn clear_unnamed_install(_from: &Write<'_>) -> Result<usize, StoreError> {
-        Ok(0)
+    pub fn clear_unnamed_install(from: &Write<'_>) -> Result<usize, StoreError> {
+        clear_unnamed(from, Owner::Install)
     }
 
     /// [`clear_unnamed_install`] of a profile's
     pub fn clear_unnamed_profile(
-        _from: &Write<'_>,
-        _profile: ProfileId,
+        from: &Write<'_>,
+        profile: ProfileId,
     ) -> Result<usize, StoreError> {
-        Ok(0)
+        clear_unnamed(from, Owner::Profile(profile))
     }
 
     /// [`clear_unnamed_install`] of an account's
-    pub fn clear_unnamed_user(_from: &Write<'_>, _user: UserId) -> Result<usize, StoreError> {
-        Ok(0)
+    pub fn clear_unnamed_user(from: &Write<'_>, user: UserId) -> Result<usize, StoreError> {
+        clear_unnamed(from, Owner::User(user))
     }
 
     /// Writes the owner's row of that key, or makes it. An update first, and never an upsert: the index of `settings`

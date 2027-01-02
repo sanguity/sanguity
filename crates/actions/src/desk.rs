@@ -51,6 +51,13 @@ pub struct Given {
     pub activity_days: Option<u32>,
 }
 
+impl Given {
+    /// The days activity is kept where none are saved
+    pub(crate) fn days_unsaved(&self) -> u32 {
+        self.activity_days.map_or(365, |days| days.clamp(30, 3650))
+    }
+}
+
 impl Default for Given {
     fn default() -> Given {
         Given {
@@ -73,6 +80,14 @@ pub struct InForce {
     pub unreadable: bool,
     /// The rows whose setting can't be told
     pub unnamed: usize,
+}
+
+/// What was last read of the install's settings, for when they can't be
+#[derive(Default)]
+pub(crate) struct LastRead {
+    pub in_force: Option<InForce>,
+    /// The public addresses last read that were all as saved
+    pub origins: Option<Value>,
 }
 
 /// What one upload may hold
@@ -131,6 +146,8 @@ pub struct Desk {
     pub(crate) edition: Edition,
     pub(crate) demo: bool,
     limits: Mutex<UploadLimits>,
+    given: Mutex<Given>,
+    last_read: Mutex<LastRead>,
     helper: Arc<dyn Helper>,
     ears: Arc<dyn Ears>,
     outside: Vec<PathBuf>,
@@ -246,6 +263,8 @@ impl Desk {
             edition: parts.edition,
             demo: parts.demo,
             limits: Mutex::new(parts.limits),
+            given: Mutex::new(Given::default()),
+            last_read: Mutex::new(LastRead::default()),
             helper: parts.helper,
             ears: parts.ears,
             outside: parts.outside,
@@ -267,7 +286,33 @@ impl Desk {
     }
 
     /// What the environment says of settings, and after a change of it
-    pub fn set_given(&self, _given: Given) {}
+    pub fn set_given(&self, given: Given) {
+        // replaced whole, so a panic leaves none half set
+        *self.given.lock().unwrap_or_else(PoisonError::into_inner) = given;
+    }
+
+    pub(crate) fn given(&self) -> Given {
+        *self.given.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Reads or changes what was last read of the install's settings
+    pub(crate) fn last_read<T>(&self, f: impl FnOnce(&mut LastRead) -> T) -> T {
+        // each field is replaced whole, so a panic leaves none half set
+        f(&mut self
+            .last_read
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner))
+    }
+
+    /// The profile's opened rows as `r` has them; None where there is no such profile
+    pub(crate) fn rows(
+        &self,
+        r: &Read<'_>,
+        c: &Call<'_>,
+        p: ProfileId,
+    ) -> Result<Option<Rows>, ActionError> {
+        Ok(self.load(r, p, &self.ctx(c))?.map(|loaded| loaded.rows))
+    }
 
     /// What reads a stranger's file
     pub(crate) fn helper(&self) -> &dyn Helper {
