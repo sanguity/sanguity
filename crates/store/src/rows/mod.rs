@@ -30,6 +30,7 @@ mod held;
 /// The history's table, for its door (`crate::activity`) alone
 pub(crate) use held::activity;
 pub mod install;
+pub mod labs;
 pub mod login;
 pub mod notices;
 pub mod people;

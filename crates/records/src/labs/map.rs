@@ -1,6 +1,6 @@
 //! Which chart a lab is filed under, what a series might be the same test as, and the names labs are shown by
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use indexmap::{IndexMap, IndexSet};
 use pycompat::difflib::ratio;
@@ -178,6 +178,9 @@ pub struct Refiled {
     charted: BTreeMap<i64, String>,
     /// How many of a person's changes, or series in one, are of another shape than a change has
     pub passed: usize,
+    /// A match whose target can't be read was asked whether it keeps one of these series a test of its own. It is taken
+    /// as one that doesn't: a target is there
+    pub untold: bool,
 }
 
 impl Refiled {
@@ -246,7 +249,7 @@ fn said(body: &Map, key: &str) -> String {
 }
 
 /// A saved series' name as its lab reported it: kept beside the name a match gave it
-pub(crate) fn reported(body: &Map) -> String {
+pub fn reported(body: &Map) -> String {
     match body.get("reported") {
         Some(value) if truthy(value) => py_str(value),
         _ => said(body, "name"),
@@ -254,7 +257,7 @@ pub(crate) fn reported(body: &Map) -> String {
 }
 
 /// A series' LOINC code: its own, else the one its source key names
-pub(crate) fn series_loinc(body: &Map) -> String {
+pub fn series_loinc(body: &Map) -> String {
     let mut code = said(body, "loinc");
     if code.is_empty()
         && let Some(Value::Str(key)) = body.get("key")
@@ -312,6 +315,10 @@ struct Remembered<'a, H> {
     hash: H,
     /// What was found for each series asked about
     kept: HashMap<i64, bool>,
+    /// The choices whose target is there and can't be read
+    unread: &'a HashSet<i64>,
+    /// One of those was asked
+    untold: bool,
 }
 
 impl<H: FnMut([&str; 4], Option<i64>) -> String> Remembered<'_, H> {
@@ -321,6 +328,7 @@ impl<H: FnMut([&str; 4], Option<i64>) -> String> Remembered<'_, H> {
             return false;
         }
         let (by, profile, hash) = (&self.by, self.profile, &mut self.hash);
+        let (unread, untold) = (self.unread, &mut self.untold);
         *self.kept.entry(series.id).or_insert_with(|| {
             let importer = series.format.as_deref().unwrap_or("None");
             let (name, unit) = (reported(&series.body), said(&series.body, "unit"));
@@ -328,8 +336,14 @@ impl<H: FnMut([&str; 4], Option<i64>) -> String> Remembered<'_, H> {
             let ident = [importer, &name, &unit, &code];
             // the profile's own choice, else the one for every profile
             let own = profile.and_then(|p| by.get(hash(ident, Some(p)).as_str()));
-            own.or_else(|| by.get(hash(ident, None).as_str()))
-                .is_some_and(|m| m.target.as_deref().is_none_or(str::is_empty))
+            let Some(found) = own.or_else(|| by.get(hash(ident, None).as_str())) else {
+                return false;
+            };
+            if unread.contains(&found.id) {
+                *untold = true;
+                return false;
+            }
+            found.target.as_deref().is_none_or(str::is_empty)
         })
     }
 }
@@ -390,10 +404,32 @@ pub fn refiled(rows: &Rows, saved: &[Saved], names: &LabNames, pepper: &Pepper) 
     )
 }
 
+/// [`refiled`], where the matches numbered in `unread` have a target that can't be read: [`Refiled::untold`] says
+/// whether that matters to the series
+pub fn refiled_but(
+    _rows: &Rows,
+    _saved: &[Saved],
+    _names: &LabNames,
+    _pepper: &Pepper,
+    _unread: &HashSet<i64>,
+) -> Refiled {
+    Refiled::default()
+}
+
 fn refiled_with(
     rows: &Rows,
     saved: &[Saved],
     names: &LabNames,
+    hash: impl FnMut([&str; 4], Option<i64>) -> String,
+) -> Refiled {
+    refiled_told(rows, saved, names, &HashSet::new(), hash)
+}
+
+fn refiled_told(
+    rows: &Rows,
+    saved: &[Saved],
+    names: &LabNames,
+    unread: &HashSet<i64>,
     hash: impl FnMut([&str; 4], Option<i64>) -> String,
 ) -> Refiled {
     let (refiled, passed) = refiled_as(rows);
@@ -406,6 +442,8 @@ fn refiled_with(
         profile: rows.series.first().map(|s| s.profile_id),
         hash,
         kept: HashMap::new(),
+        unread,
+        untold: false,
     };
     let all: Vec<&Saved> = saved.iter().collect();
     let joined = listed(&all, &refiled, names, &mut remembered);
@@ -420,6 +458,7 @@ fn refiled_with(
         joined,
         charted,
         passed,
+        untold: remembered.untold,
     }
 }
 

@@ -554,6 +554,16 @@ impl Desk {
         self.receiver_own.as_deref()
     }
 
+    /// The profile's opened rows of `tables` alone, as `r` has them
+    pub(crate) fn rows_of(
+        &self,
+        r: &Read<'_>,
+        p: ProfileId,
+        tables: &[&str],
+    ) -> Result<Rows, ActionError> {
+        load::part(r, self.store.keys(), p.0, tables, self.most_built).map_err(unloaded)
+    }
+
     /// What reads a stranger's file
     pub(crate) fn helper(&self) -> &dyn Helper {
         &*self.helper
@@ -909,3 +919,8 @@ const _: () = {
 #[cfg(test)]
 #[path = "../tests/unit/desk.rs"]
 mod tests;
+
+// read here until the lab actions are written
+const _: () = {
+    let _ = Desk::rows_of; // weakened: only names it
+};
