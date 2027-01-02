@@ -7,7 +7,7 @@ recording from what --installs writes alone.
   python3 tests/test_recorder_http.py
 """
 import ast, base64, concurrent.futures, datetime, hashlib, http.client, json, os, re, shutil, socket, subprocess, sys
-import tempfile, time, unittest
+import ssl, tempfile, time, unittest, unittest.mock, urllib.parse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RECORDER = os.path.join(ROOT, "tools", "recorder")
@@ -17,9 +17,9 @@ SCENES = os.path.join(HTTP, "scenes")
 GROUND = os.path.join(RECORDER, "scenes", "ground.json")
 WHO = ["nobody", "viewer", "editor", "owner", "admin-one-step", "admin"]
 RANK = {"viewer": 1, "editor": 2, "owner": 3}
-LIMIT = 1024 ** 2   # the whole of the layer
+LIMIT = 2 * 1024 ** 2   # the whole of the layer
 sys.path[:0] = [ROOT, RECORDER]
-import over_http, record as recorder   # noqa: E402
+import fakes, over_http, record as recorder   # noqa: E402
 
 CONNECTIONS = "connected sources are off: 404 before any role is asked"
 # routes with a least role whose refusals don't show that it was asked, each with why
@@ -287,6 +287,110 @@ class Recording(unittest.TestCase):
         self.assertTrue(cookies)
         for line in "\n".join(cookies).split("\n"):
             self.assertRegex(line, r'^[A-Za-z_-]+=(<t\d+>|""|);')
+
+    def test_what_was_sent_is_recorded(self):
+        def sent(scene):
+            return [one for _, got in read(self.first, scene, "received.json") for one in got]
+
+        def asked(scene):
+            return {(one["to"], one["method"]) for one in sent(scene)}
+        signed = sent("offsite")
+        self.assertEqual({("s3", "PUT"), ("s3", "GET"), ("s3", "DELETE"), ("webdav", "PUT"), ("webdav", "PROPFIND"),
+                          ("webdav", "MOVE"), ("webdav", "GET"), ("webdav", "DELETE")}, asked("offsite"))
+        for one in signed:
+            headers = {name.lower(): value for name, value in one["headers"]}
+            if one["to"] == "s3":
+                self.assertRegex(headers["authorization"], r"^AWS4-HMAC-SHA256 .*Signature=<signature>$", one["path"])
+        texts = {one["body"] for one in sent("notify")}
+        kinds = ("a test notification", "a dose is due", "new records", "is running low", "a supply is running low")
+        for kind in kinds:
+            self.assertTrue(any(kind in text for text in texts), kind)
+        token = [one["body"] for one in sent("provider") if one["path"].endswith("/token")]
+        verifiers = [t["code_verifier"] for t in token]
+        # each sign-in's own, numbered as first seen
+        self.assertEqual(verifiers, [f"<code-verifier-{n}>" for n in range(1, len(verifiers) + 1)])
+        self.assertGreater(len(verifiers), 5)
+        # the proxy asked for a tunnel, and what went through it
+        self.assertEqual({("proxy", "CONNECT"), ("proxy", "GET"), ("proxy", "SOCKS5")}, asked("outside"))
+        for scene in ("outside", "notify", "offsite", "provider"):
+            answered = {one["answered"] for one in sent(scene)}
+            self.assertTrue({"dropped", 302} <= answered, (scene, answered))
+        sealed = [one["body"] for one in signed if isinstance(one["body"], dict) and "sealed" in one["body"]]
+        self.assertTrue(sealed)
+        for body in sealed:
+            self.assertTrue(body["opens"], body)
+        self.assertIn("sanguity.db", [name for body in sealed for name in body.get("files", ())])
+        uploads = read(self.first, "receiver", "summaries.json")
+        self.assertGreaterEqual(len(uploads), 60)
+        labels = [row[0] for row in read(self.first, "receiver", "table.json")]
+        self.assertEqual([label for label, _ in uploads if label in labels], labels)   # (a restart answers nothing)
+        self.assertTrue(any(name.startswith("public/") for _, entry in uploads for name in entry))
+        answered = {row[0]: row[1] for row in table(self.first, "receiver")}
+        for label, entry in uploads:   # what was kept of each: archived where it was taken, nothing where refused
+            if label in answered and answered[label][0][0] != 200:
+                self.assertNotIn("archived", entry, label)
+        self.assertGreater(sum(len(entry.get("archived", ())) for _, entry in uploads), 40)
+        self.assertTrue(any("removed" in entry or "kept" in entry for _, entry in uploads))
+
+    def test_another_seed_records_the_same(self):
+        out = os.path.join(self.tmp, "seeded")
+        done = record(out, "--seed", "2", "--scene", "[!g]*")
+        self.assertEqual(done.returncode, 0, done.stdout[-2000:] + done.stderr[-4000:])
+        for scene in sorted(os.listdir(out)):
+            if not os.path.isdir(os.path.join(out, scene)):
+                continue
+            for name in sorted(os.listdir(os.path.join(out, scene))):
+                with open(os.path.join(out, scene, name), "rb") as a, open(os.path.join(self.first, scene, name), "rb") as b:
+                    one = a.read()
+                    self.assertTrue(one == b.read(), f"{scene}/{name}")
+                # a header of a sealed body that isn't the body's own
+                self.assertNotIn(b"<another", one, f"{scene}/{name}")
+
+    def test_every_name_a_reader_fills_is_given(self):
+        scenes = [n for n in os.listdir(self.installs) if os.path.exists(os.path.join(self.first, n, "received.json"))]
+        self.assertEqual(sorted(scenes), ["notify", "offsite", "outside", "provider"])
+        fakes_names = {"ntfy", "s3", "webdav", "provider", "proxy", "socks", *fakes.SECRETS}
+        for scene in scenes:
+            install = os.path.join(self.installs, scene)
+            cookies = read(install, "cookies.json")
+            given = {"pid", *fakes_names, *(f"cookie_{who}" for who in cookies["cookies"])}
+            for one in read(install, "requests.json"):
+                if one.get("do") == "authorize":
+                    self.assertIn(one["url"].strip("{}"), given, one["label"])
+                    given |= {"code", "state"}
+                if "unfilled" not in one:
+                    continue
+                unfilled = one["unfilled"]
+                text = " ".join([unfilled["path"], base64.b64decode(unfilled["body"]).decode("utf-8", "replace"),
+                                 *unfilled["headers"].values()])
+                used = set(re.findall(r"\{([a-z][a-z_0-9]*)\}", text)) - {"n"}
+                self.assertTrue(used <= given, f"{scene} {one['label']}: {used - given} not given")
+                given |= {*one["keep"], *one.get("keep_cookie", ())}
+
+    def test_a_secret_sent_is_named_never_shown(self):
+        spelled = [way for value in fakes.SECRETS.values()
+                   for way in (value, urllib.parse.quote_plus(value), base64.b64encode(value.encode()).decode())]
+        texts = {}
+        for out in (SCENES, self.first, self.installs):
+            for at, folders, names in os.walk(out):
+                if "data" in folders and out == self.installs:
+                    folders.remove("data")   # the server's own folder: sealed with the recorder's public key
+                for name in names:
+                    with open(os.path.join(at, name), encoding="utf-8") as f:
+                        texts[os.path.join(at, name)] = f.read()
+                    if name == "requests.json":
+                        for i, one in enumerate(json.loads(texts[os.path.join(at, name)])):
+                            body = base64.b64decode(one.get("body", "")).decode("utf-8", "replace")
+                            texts[f"{at} request {i}"] = body
+        for where, text in texts.items():
+            # never the value in what a failure says
+            self.assertFalse(any(way in text for way in spelled), f"a secret is shown in {where}")
+        for scene, names in (("offsite", ("s3_key_id", "webdav_password")), ("notify", ("ntfy_token",)),
+                             ("provider", ("oidc_secret",)), ("outside", ("proxy_password",))):
+            with open(os.path.join(self.first, scene, "received.json"), encoding="ascii") as f:
+                got = f.read()
+            for name in names:
+                self.assertIn(f"<{name}>", got, scene)
 
     def test_a_changed_answer_is_found(self):
         altered = os.path.join(self.tmp, "altered")
@@ -628,6 +732,113 @@ class Scenes(unittest.TestCase):
             self.assertEqual(done.returncode, 2, done.stdout[-2000:] + done.stderr[-2000:])
             self.assertEqual(done.stderr, "Not recording: --installs is there already and isn't an empty folder.\n")
             self.assertFalse(os.path.exists(out))
+
+    def test_one_folder_for_the_installs_and_the_recording_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            both = os.path.join(tmp, "both")
+            os.mkdir(both)
+            done = run("over_http.py", "--code", ROOT, "--fixtures", FIXTURES, "--out", both, "--installs", both,
+                       "--any-versions")
+            self.assertEqual(done.returncode, 2, done.stdout[-2000:] + done.stderr[-2000:])
+            self.assertEqual(done.stderr, "Not recording: --installs and --out are the same folder: the recording and "
+                                          "the installs would be mixed.\n")
+            self.assertEqual(os.listdir(both), [])
+
+
+class Fakes(unittest.TestCase):
+    """The two fakes that are the recorder's own, and the guard of a scene's process."""
+
+    def test_the_provider_takes_a_right_code_once_and_refuses_the_rest(self):
+        provider = fakes.Provider(lambda: 1_000_000)
+        provider.start()
+        self.addCleanup(provider.server.server_close)
+        self.addCleanup(provider.server.shutdown)
+        verifier = "a" * 43
+        challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+        code, state = provider.authorize(f"{provider.issuer}/auth?state=s&nonce=n&redirect_uri=r&code_challenge={challenge}")
+        self.assertEqual(state, "s")
+        form = {"code": code, "redirect_uri": "r", "code_verifier": verifier, "client_id": fakes.CLIENT_ID,
+                "client_secret": fakes.SECRETS["oidc_secret"]}
+        self.assertEqual(provider.exchange({**form, "client_secret": "no"}, None)[0], 401)
+        status, said = provider.exchange(form, None)
+        self.assertEqual(status, 200)
+        claims = json.loads(base64.urlsafe_b64decode(said["id_token"].split(".")[1] + "=="))
+        self.assertEqual((claims["nonce"], claims["iat"], claims["iss"]), ("n", 1_000_000, provider.issuer))
+        self.assertEqual(provider.exchange(form, None), (400, {"error": "invalid_grant"}))
+        code, _ = provider.authorize(f"{provider.issuer}/auth?redirect_uri=r&code_challenge={challenge}")
+        self.assertEqual(provider.exchange({**form, "code": code, "code_verifier": "b" * 43}, None)[0], 400)
+        provider.down = True
+        connection = http.client.HTTPConnection(provider.host, timeout=10)
+        self.addCleanup(connection.close)
+        for method in ("GET", "POST"):
+            connection.request(method, provider.PATH + "/token", b"")
+            answer = connection.getresponse()
+            answer.read()
+            self.assertEqual(answer.status, 503, method)
+
+    def test_the_proxy_goes_no_further_unless_it_is_the_far_host(self):
+        sink = fakes.Sink()
+        proxy = fakes.Proxy(sink)
+        proxy.start()
+        self.addCleanup(proxy.stop)
+
+        def asked(context=None):
+            connection = http.client.HTTPSConnection(*proxy.host.split(":"), timeout=10, context=context)
+            connection.set_tunnel("api.github.com", 443)
+            try:
+                connection.request("GET", "/releases")
+                return json.loads(connection.getresponse().read())
+            finally:
+                connection.close()
+        with self.assertRaisesRegex(OSError, "403"):
+            asked()
+        with unittest.mock.patch.dict(os.environ):
+            proxy.trust()
+            proxy.fault = {"kind": "pass", "times": 1}
+            self.assertEqual(asked(ssl.create_default_context())["tag_name"], "v9.9.9")
+        self.assertEqual([(one["method"], one["answered"]) for one in sink.take()],
+                         [("CONNECT", 403), ("CONNECT", 200), ("GET", 200)])
+        folders = list(proxy.folders)
+        proxy.stop()
+        self.assertEqual([os.path.exists(folder) for folder in folders], [False])
+
+    def test_an_answer_ends_the_connection_though_the_client_sent_more(self):
+        proxy = fakes.Proxy(fakes.Sink())
+        proxy.start()
+        self.addCleanup(proxy.stop)
+        with socket.create_connection(("127.0.0.1", proxy.sock.getsockname()[1]), timeout=10) as client:
+            client.sendall(b"CONNECT api.github.com:443 HTTP/1.1\r\n\r\nwhat a client sends on")
+            got = b""
+            while more := client.recv(100):   # (a reset would raise)
+                got += more
+        self.assertTrue(got.startswith(b"HTTP/1.1 403 "), got)
+
+    def test_a_request_a_fake_drops_is_told_before_the_connection_goes(self):
+        world = fakes.World(["webdav"], lambda: 1_000_000)
+        self.addCleanup(world.stop)
+        world.set("webdav", {"lose_put_answer": 1})
+        fake = world.fakes["webdav"]
+        connection = http.client.HTTPConnection(fake.host, timeout=10)
+        self.addCleanup(connection.close)
+        auth = base64.b64encode(f"{fakes.WEBDAV_USER}:{fakes.SECRETS['webdav_password']}".encode()).decode()
+        with self.assertRaises((http.client.RemoteDisconnected, ConnectionResetError)):
+            connection.request("PUT", urllib.parse.urlsplit(fake.url).path + "/copy", b"made up",
+                               {"Authorization": "Basic " + auth})
+            connection.getresponse()
+        told = [(one["method"], one["answered"]) for one in world.sink.take()]
+        self.assertEqual(told, [("PUT", "dropped")])
+
+    def test_a_scenes_process_reaches_this_machine_alone(self):
+        far = ("192.0.2.1", 443)
+        for event, args in (("socket.connect", (None, far)), ("socket.sendto", (None, far)),
+                            ("socket.sendmsg", (None, far)), ("socket.getaddrinfo", ("example.org", 443)),
+                            ("socket.gethostbyname", ("example.org",)), ("socket.gethostbyaddr", ("192.0.2.1",)),
+                            ("socket.getnameinfo", (far,))):
+            with self.assertRaises(RuntimeError, msg=event):
+                over_http._only_this_machine(event, args)
+        over_http._only_this_machine("socket.connect", (None, ("127.0.0.1", 1)))
+        over_http._only_this_machine("socket.sendmsg", (None, None))
+        over_http._only_this_machine("socket.gethostbyaddr", ("127.0.0.1",))
 
 
 class Workflow(unittest.TestCase):

@@ -1,0 +1,67 @@
+# This file is based upon the 14 core AFM files provided by Adobe/Macromedia at
+# https://download.macromedia.com/pub/developer/opentype/tech-notes/Core14_AFMs.zip
+# The original copyright follows:
+#
+# -----------------------------------------------------------------------------------------------
+# Core 14 AFM Files - ReadMe
+#
+# This file and the 14 PostScript(R) AFM files it accompanies may be used, copied, and
+# distributed for any purpose and without charge, with or without modification, provided that all
+# copyright notices are retained; that the AFM files are not distributed without this file; that
+# all modifications to this file or any of the AFM files are prominently noted in the modified
+# file(s); and that this paragraph is not modified. Adobe Systems has no responsibility or
+# obligation to support the use of the AFM files.
+# -----------------------------------------------------------------------------------------------
+
+# Generated from Courier.afm
+# Copyright (c) 1989, 1990, 1991, 1992, 1993, 1997 Adobe Systems Incorporated.  All Rights
+# Reserved.
+
+# Generated from Courier-Bold.afm
+# Copyright (c) 1989, 1990, 1991, 1993, 1997 Adobe Systems Incorporated.  All Rights Reserved.
+
+# Generated from Courier-BoldOblique.afm
+# Copyright (c) 1989, 1990, 1991, 1993, 1997 Adobe Systems Incorporated.  All Rights Reserved.
+
+# Generated from Courier-Oblique.afm
+# Copyright (c) 1989, 1990, 1991, 1992, 1993, 1997 Adobe Systems Incorporated.  All Rights
+# Reserved.
+
+# Generated from Helvetica.afm
+# Copyright (c) 1985, 1987, 1989, 1990, 1997 Adobe Systems Incorporated.  All Rights Reserved.
+# Helvetica is a trademark of Linotype-Hell AG and/or its subsidiaries.
+
+# Generated from Helvetica-Bold.afm
+# Copyright (c) 1985, 1987, 1989, 1990, 1997 Adobe Systems Incorporated.  All Rights Reserved.
+# Helvetica is a trademark of Linotype-Hell AG and/or its subsidiaries.
+
+# Generated from Helvetica-BoldOblique.afm
+# Copyright (c) 1985, 1987, 1989, 1990, 1997 Adobe Systems Incorporated.  All Rights Reserved.
+# Helvetica is a trademark of Linotype-Hell AG and/or its subsidiaries.
+
+# Generated from Helvetica-Oblique.afm
+# Copyright (c) 1985, 1987, 1989, 1990, 1997 Adobe Systems Incorporated.  All Rights Reserved.
+# Helvetica is a trademark of Linotype-Hell AG and/or its subsidiaries.
+
+# Generated from Symbol.afm
+# Copyright (c) 1985, 1987, 1989, 1990, 1997 Adobe Systems Incorporated. All rights reserved.
+
+# Generated from Times-Bold.afm
+# Copyright (c) 1985, 1987, 1989, 1990, 1993, 1997 Adobe Systems Incorporated.  All Rights
+# Reserved.  Times is a trademark of Linotype-Hell AG and/or its subsidiaries.
+
+# Generated from Times-BoldItalic.afm
+# Copyright (c) 1985, 1987, 1989, 1990, 1993, 1997 Adobe Systems Incorporated.  All Rights
+# Reserved.  Times is a trademark of Linotype-Hell AG and/or its subsidiaries.
+
+# Generated from Times-Italic.afm
+# Copyright (c) 1985, 1987, 1989, 1990, 1993, 1997 Adobe Systems Incorporated.  All Rights
+# Reserved.  Times is a trademark of Linotype-Hell AG and/or its subsidiaries.
+
+# Generated from Times-Roman.afm
+# Copyright (c) 1985, 1987, 1989, 1990, 1993, 1997 Adobe Systems Incorporated.  All Rights
+# Reserved.  Times is a trademark of Linotype-Hell AG and/or its subsidiaries.
+
+# Generated from ZapfDingbats.afm
+# Copyright (c) 1985, 1987, 1988, 1989, 1997 Adobe Systems Incorporated. All Rights Reserved.
+# ITC Zapf Dingbats is a registered trademark of International Typeface Corporation.

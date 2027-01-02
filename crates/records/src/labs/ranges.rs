@@ -231,7 +231,7 @@ pub fn flag_word(s: &str) -> String {
 }
 
 /// Which way a flag says, "H" or "L"
-fn way(word: &str) -> Option<&'static str> {
+pub(crate) fn way(word: &str) -> Option<&'static str> {
     match word {
         "h" | "hh" | "hu" | ">" | "hi" | "high" | "a h" | "a>" | "above" | "above high normal"
         | "critical high" | "panic high" | "significantly high" | "off scale high" => Some("H"),
@@ -310,7 +310,7 @@ pub fn flag_words(words: &[&str]) -> Option<String> {
 }
 
 /// The flag a range alone gives a value (0.4.2's `range_flag`)
-fn range_flag(x: Option<Number>, b: &Bounds, c: Comparator) -> &'static str {
+pub(crate) fn range_flag(x: Option<Number>, b: &Bounds, c: Comparator) -> &'static str {
     let Some(x) = x.map(|n| n.value) else {
         return "";
     };

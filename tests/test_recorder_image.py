@@ -326,7 +326,7 @@ class Workflow(unittest.TestCase):
         self.assertNotIn("RECORDINGS", json.dumps(job))   # neither committed nor uploaded
         self.assertNotIn("upload-artifact", json.dumps(job))
         self.assertIn('cp -r tests/fixtures/recorded "$RUNNER_TEMP/whole"', record["run"])
-        layers = ("rows", "steps", "charts", "raw", "assembled", "page", "search", "reminders", "body")
+        layers = ("rows", "steps", "charts", "raw", "assembled", "page", "search", "reminders", "body", "export")
         self.assertIn(f"for layer in {' '.join(layers)}; do", record["run"])
         self.assertIn('--code "$RUNNER_TEMP/code" --fixtures tests/fixtures --case \'[bdt]*\'', record["run"])
         self.assertIn('--layer "$layer" --whole', record["run"])

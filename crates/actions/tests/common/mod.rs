@@ -9,6 +9,7 @@ pub mod held;
 pub mod helper;
 pub mod replay;
 pub mod rows;
+pub mod table;
 
 pub type Made<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -26,7 +27,24 @@ const _: () = {
         rows::lines,
     );
     let _ = (replay::replay, replay::carried, replay::Reply::json);
-    let _ = (canon::summarised, acts::imports::area, acts::settings::area);
+    let _ = replay::hashed_here;
+    let _ = (canon::summarised, acts::imports::area, acts::meds::area);
+    let _ = (table::json, table::object, table::array, table::string);
+    let _ = (table::int, table::day, table::written);
+    let _ = table::held;
+    let _ = acts::fixes::area;
+    let _ = acts::docs::area;
+    let _ = (acts::settings::area, acts::own::area);
+    let _ = (acts::own::World::new, acts::own::World::rows);
+    let _ = (acts::own::World::all, acts::own::World::damage);
+    let _ = acts::own::World::stored;
+    let _ = (acts::own::World::version, acts::own::World::call);
+    let _ = (acts::own::Gives::TheOriginal, acts::own::Gives::AnotherKind);
+    let _ = (acts::own::Gives::AnotherPicture, acts::own::Gives::More);
+    let _ = (acts::own::Gives::Pages, acts::own::Gives::Words);
+    let _ = (acts::own::Gives::Nothing, acts::own::Gives::AnotherAsSent);
+    let _ = (acts::own::Gives::Longer, acts::own::Gives::GaveWay);
+    let _ = acts::own::Gives::Busy { imports: true };
     let _ = replay::Answer::Bytes;
     let _ = helper::Unzipping::default;
     let _ = (helper::Lie::TooMany, helper::Lie::TooLong);
@@ -38,6 +56,9 @@ const _: () = {
 };
 const _: fn(&helper::Listening) = |heard| {
     let _ = &heard.0;
+};
+const _: fn(&acts::own::World) = |world| {
+    let _ = (&world.at, &world.helper.asked);
 };
 const _: fn(&replay::At<'_>) = |at| {
     let _ = (at.desk, &at.call, &at.parts);

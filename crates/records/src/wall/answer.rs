@@ -13,7 +13,7 @@ use crate::import::csv::mapper::{CELL_CHARS, HEADER_CHARS, MAX_COLS, SAMPLE_ROWS
 use crate::import::csv::text::HEAD_BYTES;
 use crate::import::said::is_direction;
 use crate::import::{
-    Budget, Column, Data, Field, IMPORTERS, Importer, SavedLayout, beyond, check_data, people,
+    Budget, Column, Data, Field, IMPORTERS, Importer, SavedLayout, Scan, beyond, check_data, people,
 };
 use crate::keys::marks::MAX_HEADER;
 
@@ -408,7 +408,7 @@ impl Asked<'_> {
             && has("check", &texts)
             && has("choices", &or_object(flags.chooses.is_some()))
             && has("choice", &or_object(flags.chooses.is_some()))
-            && has("scan", &|v| flags.reads_scan && object(v).is_some())
+            && has("scan", &|v| flags.reads_scan && Scan::rows(v).is_some())
             && has("csv_map_used", &|v| {
                 importer.name == "csv"
                     && self.chosen().is_none()
@@ -474,6 +474,9 @@ impl Asked<'_> {
         ];
         if phone {
             needed.extend(["left", "told", "unsure", "reasons"]);
+        }
+        if found.flags.reads_scan {
+            needed.push("scan");
         }
         let map = shaped(value, &needed, &["scan", "csv_map_used"]).ok_or(WallError::Refused)?;
         refuse(self.read(map, found))?;

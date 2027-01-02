@@ -279,6 +279,11 @@ impl Store {
         &self.keys
     }
 
+    /// [`Store::keys`], for what outlives the borrow of the store
+    pub fn shared_keys(&self) -> Arc<Keyring> {
+        Arc::clone(&self.keys)
+    }
+
     /// The data folder the store has open
     pub fn folder(&self) -> &Folder {
         &self.folder
@@ -308,6 +313,7 @@ impl Store {
         Ok(Copy {
             db,
             keys: Arc::clone(&self.keys),
+            phone: self.phone,
         })
     }
 }
@@ -795,6 +801,7 @@ thread_local! {
 pub struct Copy {
     db: Connection,
     keys: Arc<Keyring>,
+    phone: bool,
 }
 
 impl fmt::Debug for Copy {
@@ -812,6 +819,7 @@ impl Copy {
         f(&Read {
             db: &self.db,
             keys: &self.keys,
+            phone: self.phone,
         })
     }
 
@@ -830,7 +838,12 @@ impl Copy {
         let writable = self.db.pragma_update(None, "query_only", false);
         writable.map_err(StoreError::from)?;
         let _again = ReadOnlyAgain(&self.db);
-        tx::thrown_away(&self.db, &self.keys, may, f)
+        let read = Read {
+            db: &self.db,
+            keys: &self.keys,
+            phone: self.phone,
+        };
+        tx::thrown_away(read, may, f)
     }
 }
 

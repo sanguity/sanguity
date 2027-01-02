@@ -12,7 +12,7 @@ use store::error::StoreError;
 use store::rows::people::{
     Role, SecondStep, Secret, Totp, calendar_feeds, devices, has_second_step, is_admin,
     memberships, oidc_identities, own_failures, own_feeds, passkeys, profiles, recovery_codes,
-    role_of, sessions, share_links, users,
+    role_of, sessions, share_links, uids_of, users,
 };
 use store::rows::{ProfileId, UserId};
 use store::sealed::Kept;
@@ -288,6 +288,24 @@ fn a_persons_rows_are_that_persons_alone() -> Done {
 }
 
 #[test]
+fn the_profiles_of_an_account_are_named_by_their_settings_names() -> Done {
+    let (_, store, db) = new_store("uids_of")?;
+    db.execute_batch(
+        "DELETE FROM memberships; DELETE FROM profiles;
+         INSERT INTO profiles(id, name, created, uid) VALUES(1, 'a', 0, 'ua'), (2, 'b', 0, 'ub'), (3, 'c', 0, 'uc');
+         UPDATE profiles SET uid = NULL WHERE id = 3;
+         INSERT INTO memberships(user_id, profile_id, role) VALUES(1, 2, 'viewer'), (1, 3, 'owner'), (2, 1, 'owner');",
+    )?;
+    store.read(|r| {
+        assert_eq!(uids_of(r, Some(UserId(1)))?, ["ub"]);
+        assert!(uids_of(r, Some(UserId(9)))?.is_empty());
+        assert_eq!(uids_of(r, None)?, ["ua", "ub"]);
+        Ok::<_, StoreError>(())
+    })?;
+    Ok(())
+}
+
+#[test]
 fn a_role_is_the_named_accounts_on_the_named_profile() -> Done {
     let (_, store, _db) = new_store("role_of")?;
     write(&store, |w| {
@@ -306,6 +324,25 @@ fn a_role_is_the_named_accounts_on_the_named_profile() -> Done {
         assert_eq!(found(1, 2)?, Some(Role::Owner));
         assert_eq!(found(1, 1)?, None);
         assert_eq!(found(2, 2)?, None);
+        Ok(())
+    })?;
+    Ok(())
+}
+
+#[test]
+fn an_insert_gives_back_the_key_the_row_has() -> Done {
+    let (_, store, _db) = new_store("given_keys")?;
+    write(&store, |w| {
+        // a key the database counts, and one given
+        let first = users::insert(w, &new_user("first", None))?;
+        let second = users::insert(w, &new_user("second", None))?;
+        assert_eq!(second.0, first.0 + 1);
+        // a key that is one of two the row is found by, and no number the database counts
+        let new = memberships::New {
+            user_id: second.0,
+            role: Role::Viewer,
+        };
+        assert_eq!(memberships::insert(w, ProfileId(1), &new)?, second.0);
         Ok(())
     })?;
     Ok(())

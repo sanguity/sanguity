@@ -43,7 +43,7 @@ pub use clean::{clean, sweep_stale};
 pub use finish::finish;
 pub(crate) use finish::finish_with;
 pub(crate) use ready::{ReadyFile, ready_files};
-pub(crate) use sealed::SealedFile;
+pub(crate) use sealed::{SealedFile, SealedJob};
 
 const RECEIVING: &str = "receiving";
 const READY: &str = "ready";
@@ -282,7 +282,7 @@ fn folder(d: &Desk, p: ProfileId, up: UploadId) -> PathBuf {
 }
 
 /// Sixteen random bytes, as a file's name
-fn random_name() -> Result<String, StoreError> {
+pub(crate) fn random_name() -> Result<String, StoreError> {
     let mut random = [0; 16];
     getrandom::fill(&mut random).map_err(|_| vault::error::VaultError::NoRandom)?;
     Ok(random.iter().map(|byte| format!("{byte:02x}")).collect())

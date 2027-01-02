@@ -1,6 +1,6 @@
 //! Reading and writing: each in one transaction, on a connection of its own
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::fmt;
 use std::ops::Deref;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -104,6 +104,8 @@ impl Pool {
 pub struct Read<'a> {
     pub(crate) db: &'a Connection,
     pub(crate) keys: &'a Keyring,
+    /// The store is a phone's
+    pub(crate) phone: bool,
 }
 
 /// What is written, saved all together or not at all
@@ -130,6 +132,10 @@ struct Later {
     hooks: RefCell<Vec<Box<dyn FnOnce() + Send>>>,
     /// The profiles whose folders are to go, each with its folder moved aside, which a copy's write has none of
     asides: RefCell<Vec<(i64, Option<Aside>)>>,
+    /// Nothing of the write is to be saved
+    spoilt: Cell<bool>,
+    /// The steps still owed, each by its name
+    owed: RefCell<Vec<&'static str>>,
 }
 
 /// A write transaction. Dropped before it is committed, as on an error or a panic, the folders it moved are put back
@@ -178,6 +184,15 @@ impl<T> fmt::Debug for Saved<T> {
 }
 
 impl Later {
+    /// Refuses a write that is not to be saved: one made so, or one still owed a step
+    fn fit_to_save(&self) -> Result<(), StoreError> {
+        if self.spoilt.get() || !self.owed.borrow().is_empty() {
+            let code = ffi::SQLITE_ABORT;
+            return Err(StoreError::Sql { code });
+        }
+        Ok(())
+    }
+
     /// Runs what waited for the write to be saved
     fn saved<T>(&self, value: T, changed: bool) -> Saved<T> {
         let mut hook_failed = false;
@@ -197,21 +212,21 @@ impl Later {
 /// Runs `f` in one write transaction on `db`, `may` asked first under the write lock, and `still` then and again before
 /// it is saved. Says whether a row changed
 fn transaction<T, E: From<StoreError>>(
-    db: &Connection,
-    keys: &Keyring,
+    read: Read<'_>,
     folder: &Folder,
     later: &Later,
     still: impl Fn() -> Result<(), StoreError>,
     may: impl FnOnce(&Write<'_>) -> Result<(), E>,
     f: impl FnOnce(&Write<'_>) -> Result<T, E>,
 ) -> Result<(T, bool), E> {
+    let db = read.db;
     db.execute_batch("BEGIN IMMEDIATE")
         .map_err(StoreError::from)?;
     let _unsaved = Unsaved { db, later };
     still()?;
     let before = db.total_changes();
     let write = Write {
-        read: Read { db, keys },
+        read,
         folder: Some(folder),
         later,
         before,
@@ -220,6 +235,7 @@ fn transaction<T, E: From<StoreError>>(
     let value = f(&write)?;
     write.moved_folders_have_no_row()?;
     still()?;
+    later.fit_to_save()?;
     db.execute_batch("COMMIT").map_err(StoreError::from)?;
     // saved: each folder goes while this thread still has the writer
     for aside in later
@@ -236,17 +252,17 @@ fn transaction<T, E: From<StoreError>>(
 /// [`Store::write`] on a copy of the database ([`crate::open::Copy`]), rolled back whatever `f` did: nothing of the data
 /// folder is moved, and what was to run once it was saved never does
 pub(crate) fn thrown_away<T, E: From<StoreError>>(
-    db: &Connection,
-    keys: &Keyring,
+    read: Read<'_>,
     may: impl FnOnce(&Read<'_>) -> Result<(), E>,
     f: impl FnOnce(&Write<'_>) -> Result<T, E>,
 ) -> Result<T, E> {
+    let db = read.db;
     db.execute_batch("BEGIN IMMEDIATE")
         .map_err(StoreError::from)?;
     let later = Later::default();
     let _unsaved = Unsaved { db, later: &later };
     let write = Write {
-        read: Read { db, keys },
+        read,
         folder: None,
         later: &later,
         before: db.total_changes(),
@@ -256,6 +272,7 @@ pub(crate) fn thrown_away<T, E: From<StoreError>>(
     // a transaction SQLite has ended by itself tried nothing
     write.db()?;
     write.moved_folders_have_no_row()?;
+    later.fit_to_save()?;
     Ok(value)
 }
 
@@ -267,7 +284,10 @@ pub(crate) fn write_alone<T, E: From<StoreError>>(
     f: impl FnOnce(&Write<'_>) -> Result<T, E>,
 ) -> Result<Saved<T>, E> {
     let later = Later::default();
-    let (value, changed) = transaction(db, keys, folder, &later, || Ok(()), |_| Ok(()), f)?;
+    // a server's alone: a phone's restore swaps the folder
+    let phone = false;
+    let read = Read { db, keys, phone };
+    let (value, changed) = transaction(read, folder, &later, || Ok(()), |_| Ok(()), f)?;
     Ok(later.saved(value, changed))
 }
 
@@ -286,6 +306,7 @@ impl Store {
         f(&Read {
             db: &lent.db,
             keys: &self.keys,
+            phone: self.phone,
         })
     }
 
@@ -306,7 +327,12 @@ impl Store {
                 self.still_the_key(write.read.db)?;
                 may(write)
             };
-            transaction(&lent.db, &self.keys, &self.folder, &later, still, may, f)?
+            let read = Read {
+                db: &lent.db,
+                keys: &self.keys,
+                phone: self.phone,
+            };
+            transaction(read, &self.folder, &later, still, may, f)?
         };
         // the writer is free again: what runs now may write
         Ok(later.saved(value, changed))
@@ -354,6 +380,13 @@ impl Store {
     }
 }
 
+impl Read<'_> {
+    /// Whether the store is a phone's, where a row that can't be read is no reason to refuse what it doesn't ask for
+    pub fn of_a_phone(&self) -> bool {
+        self.phone
+    }
+}
+
 impl<'a> Write<'a> {
     /// The connection, while the transaction is under way. SQLite ends one by itself on a full disk or a failed write:
     /// what came after would be saved on its own, so nothing comes after
@@ -369,6 +402,25 @@ impl<'a> Write<'a> {
     /// Whether this transaction has changed no row yet: what it reads is what is saved
     pub fn untouched(&self) -> bool {
         self.read.db.total_changes() == self.before
+    }
+
+    /// Makes this write one that is not saved, whatever is returned from it: for a step of an act that failed part way
+    pub fn spoil(&self) {
+        self.later.spoilt.set(true);
+    }
+
+    /// Says that something is still owed of this write, named by `what`: until it is [`Write::paid`] the write is not
+    /// saved, whatever is returned from it. For an act of several steps whose last may not be left out
+    pub fn owe(&self, what: &'static str) {
+        self.later.owed.borrow_mut().push(what);
+    }
+
+    /// What was owed under `what` is done, once for each time it was owed
+    pub fn paid(&self, what: &'static str) {
+        let mut owed = self.later.owed.borrow_mut();
+        if let Some(at) = owed.iter().position(|&one| one == what) {
+            owed.swap_remove(at);
+        }
     }
 
     /// `f` runs once what is being written is saved, and never otherwise. It may write. Where it panics the others

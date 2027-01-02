@@ -14,7 +14,9 @@ use pycompat::json::{self, Int, Options, Value};
 use pycompat::zone::Zone;
 use records::Table;
 use records::snapshot::ctx::{Attached, FileError, FileRef, Listing};
-use records::snapshot::load::{Files, LoadError, MOST_BUILT, key, load, load_within};
+use records::snapshot::load::{
+    Files, LoadError, MOST_BUILT, key, load, load_within, part as some_tables,
+};
 use records::snapshot::records::Map;
 use records::snapshot::rows::{COLUMNS, FollowupRow, ResultBody, ResultRow, Rows, RowsError};
 use rusqlite::{Connection, params};
@@ -484,6 +486,26 @@ fn the_key_read_alone_is_the_load_s() -> Done {
     Ok(())
 }
 
+/// Some tables alone are as the whole load has them, and the rest are empty
+#[test]
+fn some_tables_alone_are_the_load_s() -> Done {
+    let case = case("some", "full")?;
+    let whole = case.load(1)?;
+    let names = ["imports", "labmaps", "series"];
+    let some = |most| {
+        let ring = &case.ring;
+        case.store
+            .read(|read| some_tables(read, ring, 1, &names, most))
+    };
+    let rows = some(MOST_BUILT)?;
+    assert!(!rows.series.is_empty() && !rows.labmaps.is_empty());
+    assert!(rows.imports == whole.imports && rows.labmaps == whole.labmaps);
+    assert!(rows.series == whole.series && rows.bodies()?.series == whole.bodies()?.series);
+    assert!(rows.events.is_empty() && rows.results.is_empty() && rows.profiles.is_empty());
+    assert_eq!(some(1000).err(), Some(LoadError::TooLarge));
+    Ok(())
+}
+
 #[test]
 fn a_write_between_two_tables_isnt_seen() -> Done {
     let case = case("snapshot", "full")?;
@@ -865,6 +887,31 @@ fn a_lone_surrogate_is_counted_and_the_row_kept() -> Done {
         _ => None,
     };
     assert_eq!(title, Some(&Value::Str("a \u{fffd} b".into())));
+    Ok(())
+}
+
+#[test]
+fn a_stored_record_that_is_no_object_is_counted() -> Done {
+    let case = case("no-object", "full")?;
+    let events = "SELECT rowid FROM events WHERE profile_id = 1 ORDER BY rowid";
+    let mut events = case.db.prepare(events)?;
+    let ids = events.query_map([], |row| row.get::<_, i64>(0))?;
+    let ids = ids.collect::<Result<Vec<_>, _>>()?;
+    // one already counted for its mended text is counted once
+    let bodies = ["[1]", "null", r#""x""#, "7", r#""\ud800""#, "{}"];
+    assert!(ids.len() >= bodies.len());
+    for (id, body) in ids.iter().zip(bodies) {
+        case.db.execute(
+            "UPDATE events SET body = ?1 WHERE rowid = ?2",
+            params![case.sealed(body)?, id],
+        )?;
+    }
+    let got = case.load(1)?;
+    assert_eq!(
+        got.unread.iter().collect::<Vec<_>>(),
+        [("events", "body", 5)]
+    );
+    assert_eq!(got.events.len(), ids.len());
     Ok(())
 }
 

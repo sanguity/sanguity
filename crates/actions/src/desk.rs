@@ -2,20 +2,23 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io;
+use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicU64;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Duration;
 
 use pycompat::json::Value;
 use records::assemble::{Assembled, Mode, assemble};
 use records::kept::{Keep, KeptRecords, Key};
+use records::meds::doses::Dose;
 use records::snapshot::ctx::{Attached, Ctx};
 use records::snapshot::load::{self, Files, LoadError, MOST_BUILT};
 use records::snapshot::rows::{Bodies, Rows};
 use records::snapshot::shelf::Shelf;
 use records::{Edition, LogicError, Table};
 use store::error::StoreError;
+use store::files;
 use store::open::Store;
 use store::rows::ProfileId;
 use store::rows::people::{Role, profiles};
@@ -40,8 +43,11 @@ fn kept_profiles(edition: Edition) -> usize {
     }
 }
 
+/// The most bytes of a photo before anything is set, as 0.4.2 has it
+const PHOTO_MOST: u64 = 20 * MIB;
+
 /// What is said where a profile's rows come to more than a load builds
-const TOO_LARGE: &str = "This profile's records are too large to read.";
+pub(crate) const TOO_LARGE: &str = "This profile's records are too large to read.";
 
 /// What the server's environment says that settings depend on
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -72,7 +78,7 @@ impl Default for Given {
 }
 
 /// The install's own settings as the server enforces them
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default)]
 pub struct InForce {
     pub values: BTreeMap<&'static str, Value>,
     /// The settings whose saved row doesn't read back, each with what the log says of it
@@ -83,6 +89,28 @@ pub struct InForce {
     pub unreadable: bool,
     /// The rows whose setting can't be told
     pub unnamed: usize,
+    /// They couldn't be read just now: these are the ones read before
+    pub older: bool,
+}
+
+/// Equal where the same is in force, whether read just now or before
+impl PartialEq for InForce {
+    fn eq(&self, other: &InForce) -> bool {
+        // every field is named, so that one added is decided on here
+        let InForce {
+            values,
+            unread,
+            origins_unread,
+            unreadable,
+            unnamed,
+            older: _,
+        } = self;
+        *values == other.values
+            && *unread == other.unread
+            && *origins_unread == other.origins_unread
+            && *unreadable == other.unreadable
+            && *unnamed == other.unnamed
+    }
 }
 
 /// What was last read of the install's settings, for when they can't be
@@ -208,6 +236,9 @@ pub struct Parts {
     pub outside: Vec<PathBuf>,
     /// The folder the receiver writes the summaries in: a profile's is `profiles/<id>/daily.json` there
     pub receiver: Option<PathBuf>,
+    /// The folder the receiver keeps its own files in, `profiles/<slot>/` there (0.4.2's `SANGUITY_WATCH_STORE`), looked
+    /// at for the numbers of profiles that are gone. None on a phone
+    pub receiver_own: Option<PathBuf>,
     /// The summary that is in no profile's folder there (0.4.2's `SANGUITY_WATCH_FILE`), which is read for every profile
     /// whose row names it, as 0.4.2 reads it
     pub summary: Option<PathBuf>,
@@ -218,10 +249,12 @@ pub struct Desk {
     store: Store,
     kept: KeptRecords,
     pepper: Pepper,
-    shelf: Shelf,
+    pub(crate) shelf: Shelf,
     pub(crate) edition: Edition,
     pub(crate) demo: bool,
     limits: Mutex<UploadLimits>,
+    /// The most bytes of a photo
+    photo_most: AtomicU64,
     given: Mutex<Given>,
     last_read: Mutex<LastRead>,
     rooms: Mutex<Rooms>,
@@ -238,9 +271,10 @@ pub struct Desk {
     ears: Arc<dyn Ears>,
     outside: Vec<PathBuf>,
     receiver: Option<PathBuf>,
+    receiver_own: Option<PathBuf>,
     summary: Option<PathBuf>,
     /// The most a load of one profile's rows builds
-    most_built: usize,
+    pub(crate) most_built: usize,
 }
 
 /// The records and the opened rows of one moment
@@ -324,19 +358,54 @@ fn unloaded(error: LoadError) -> ActionError {
     }
 }
 
-/// Whether `path` is a summary the profile may be read from: the one in no profile's folder, or its own in the
-/// receiver's folder. Nothing else names one
+/// Whether the two name one file by the letters of their paths, as `os.path.abspath` tidies them: from the folder the
+/// program is in, `.`, `..` and doubled separators taken out, no link followed and the disk not looked at. An empty
+/// path names nothing
+pub(crate) fn same_path(a: &Path, b: &Path) -> bool {
+    let named = !a.as_os_str().is_empty() && !b.as_os_str().is_empty();
+    named && tidied(a) == tidied(b)
+}
+
+/// How many slashes an absolute path begins with, as `posixpath.normpath` keeps them, and its names
+fn tidied(path: &Path) -> (usize, Vec<Vec<u8>>) {
+    // where the folder can't be told, relative paths are compared among themselves
+    let here = std::env::current_dir().unwrap_or_default();
+    let path = here.join(path);
+    let bytes = path.as_os_str().as_bytes();
+    let root = match bytes.iter().take_while(|byte| **byte == b'/').count() {
+        2 => 2,
+        slashes => slashes.min(1),
+    };
+    let mut names: Vec<Vec<u8>> = Vec::new();
+    for name in bytes.split(|byte| *byte == b'/') {
+        match name {
+            b"" | b"." => {}
+            b".." if names.last().is_some_and(|last| last != b"..") => {
+                names.pop();
+            }
+            b".." if root > 0 => {}
+            name => names.push(name.to_vec()),
+        }
+    }
+    (root, names)
+}
+
+/// The summary that `path` names, where the profile may be read from it: the one in no profile's folder, or its own in
+/// the receiver's folder, as this desk knows its path. Nothing else names one
 fn summary_of(
     path: &Path,
     summary: Option<&Path>,
     receiver: Option<&Path>,
     profile: ProfileId,
-) -> bool {
+) -> Option<PathBuf> {
     let own = receiver.map(|folder| {
         let of_profile = folder.join("profiles").join(profile.0.to_string());
         of_profile.join("daily.json")
     });
-    summary == Some(path) || own.as_deref() == Some(path)
+    let mut known = summary.into_iter().chain(own.as_deref());
+    known
+        .find(|known| same_path(path, known))
+        .map(Path::to_path_buf)
 }
 
 impl Desk {
@@ -349,6 +418,7 @@ impl Desk {
             edition: parts.edition,
             demo: parts.demo,
             limits: Mutex::new(parts.limits),
+            photo_most: AtomicU64::new(PHOTO_MOST),
             given: Mutex::new(Given::default()),
             last_read: Mutex::new(LastRead::default()),
             rooms: Mutex::new(room_there),
@@ -364,6 +434,7 @@ impl Desk {
             ears: parts.ears,
             outside: parts.outside,
             receiver: parts.receiver,
+            receiver_own: parts.receiver_own,
             summary: parts.summary,
             most_built: MOST_BUILT,
         }
@@ -397,6 +468,18 @@ impl Desk {
             .last_read
             .lock()
             .unwrap_or_else(PoisonError::into_inner))
+    }
+
+    /// After a change of the most a photo in the journal, or of an insurance card, may be, in bytes: never more than such
+    /// a file is opened at
+    pub fn set_photo_most(&self, bytes: u64) {
+        let bytes = bytes.min(files::MOST_PHOTO);
+        self.photo_most.store(bytes, Ordering::Relaxed);
+    }
+
+    /// The most bytes of a photo
+    pub fn photo_most(&self) -> u64 {
+        self.photo_most.load(Ordering::Relaxed)
     }
 
     /// The profile's opened rows as `r` has them; None where there is no such profile
@@ -468,6 +551,36 @@ impl Desk {
     pub(crate) fn room(&self) -> io::Result<Space> {
         let rooms = *self.rooms.lock().unwrap_or_else(PoisonError::into_inner);
         rooms(self.store.folder().data())
+    }
+
+    /// For the keyed hashes rows are found by
+    pub(crate) fn pepper(&self) -> &Pepper {
+        &self.pepper
+    }
+
+    /// The summary that is in no profile's folder
+    pub(crate) fn summary(&self) -> Option<&Path> {
+        self.summary.as_deref()
+    }
+
+    /// The folder the receiver writes the summaries in
+    pub(crate) fn receiver(&self) -> Option<&Path> {
+        self.receiver.as_deref()
+    }
+
+    /// The folder the receiver keeps its own files in
+    pub(crate) fn receiver_own(&self) -> Option<&Path> {
+        self.receiver_own.as_deref()
+    }
+
+    /// The profile's opened rows of `tables` alone, as `r` has them
+    pub(crate) fn rows_of(
+        &self,
+        r: &Read<'_>,
+        p: ProfileId,
+        tables: &[&str],
+    ) -> Result<Rows, ActionError> {
+        load::part(r, self.store.keys(), p.0, tables, self.most_built).map_err(unloaded)
     }
 
     /// What reads a stranger's file
@@ -549,6 +662,27 @@ impl Desk {
         };
         let kept = mode == Mode::Shown && w.untouched();
         let records = self.made(&mut loaded, &ctx, mode, kept)?;
+        Ok(records.map(|records| loaded.opened(records)))
+    }
+
+    /// [`Desk::within`] as shown, without what only hangs on a medication: its schedules, doses and supply settings, and
+    /// the journal. One of those rows that can't be read is then no reason to refuse (0.4.2's `marks=False`). Where the
+    /// whole records are kept, those are given, which say the same of the medications
+    pub(crate) fn within_unmarked(
+        &self,
+        w: &Write<'_>,
+        c: &Call<'_>,
+        p: ProfileId,
+    ) -> Result<Option<Opened>, ActionError> {
+        let ctx = self.ctx(c);
+        let Some(mut loaded) = self.load(w, p, &ctx)? else {
+            return Ok(None);
+        };
+        loaded.rows.med_reminders.clear();
+        loaded.rows.med_doses.clear();
+        loaded.rows.med_supply.clear();
+        loaded.rows.journal.clear();
+        let records = self.made(&mut loaded, &ctx, Mode::Shown, w.untouched())?;
         Ok(records.map(|records| loaded.opened(records)))
     }
 
@@ -671,8 +805,58 @@ impl Desk {
         loaded.ok_or(Unmade::Moved)
     }
 
-    fn key(&self, r: &Read<'_>, p: ProfileId, ctx: &Ctx<'_>) -> Result<Option<Key>, ActionError> {
+    pub(crate) fn key(
+        &self,
+        r: &Read<'_>,
+        p: ProfileId,
+        ctx: &Ctx<'_>,
+    ) -> Result<Option<Key>, ActionError> {
         load::key(r, self.store.keys(), p.0, ctx.today, ctx.zone).map_err(unloaded)
+    }
+
+    /// The profile's rows of `tables` alone, as a load has them
+    pub(crate) fn part(
+        &self,
+        r: &Read<'_>,
+        p: ProfileId,
+        tables: &[&str],
+    ) -> Result<Rows, ActionError> {
+        load::part(r, self.store.keys(), p.0, tables, self.most_built).map_err(unloaded)
+    }
+
+    /// The records a write finds, before it has changed a row: those kept, else put together here, which needs the rows
+    /// read. It asks no role, as [`Desk::within`]
+    pub(crate) fn found(
+        &self,
+        w: &Write<'_>,
+        c: &Call<'_>,
+        p: ProfileId,
+    ) -> Result<Option<Arc<Assembled>>, ActionError> {
+        let ctx = self.ctx(c);
+        let key = if w.untouched() {
+            self.key(w, p, &ctx)?
+        } else {
+            None
+        };
+        let Some(key) = key else {
+            return Ok(self.within(w, c, p, Mode::Shown)?.map(|o| o.records));
+        };
+        self.kept
+            .get(&key, Keep::No, || match self.load(w, p, &ctx)? {
+                Some(mut loaded) => Ok(loaded.put_together(&ctx, Mode::Shown)?),
+                None => Ok(None),
+            })
+    }
+
+    /// Whether the profile's records are kept at `key`
+    pub(crate) fn keeps(&self, key: &Key) -> bool {
+        self.kept.holds(key)
+    }
+
+    /// After the save of a change to the doses, which alone moved the records from `was` to `now`: what is kept of them
+    /// has `doses` from now on, the rest of it shared
+    pub(crate) fn dosed(&self, was: &Key, now: Key, doses: Vec<Dose>) {
+        self.kept.doses(was, now, doses);
     }
 
     fn load(
@@ -707,8 +891,12 @@ impl Desk {
     }
 
     /// A profile's files, its receiver's summary named as `r` has it. It asks no role: `r` is [`Desk::see`]'s, or a
-    /// write's
-    pub fn files(&self, r: &Read<'_>, p: ProfileId) -> Result<impl Attached + '_, ActionError> {
+    /// write's. They are read after it too
+    pub fn files<'a>(
+        &'a self,
+        r: &Read<'_>,
+        p: ProfileId,
+    ) -> Result<impl Attached + use<'a>, ActionError> {
         let folder = self.store.folder().clone();
         let files = Files::new(folder, self.store.keys(), p.0, self.outside.clone());
         let named = match profiles::get(r, p) {
@@ -717,9 +905,9 @@ impl Desk {
             Err(StoreError::Body { .. }) => None,
             Err(error) => return Err(error.into()),
         };
-        let summary = named
-            .map(PathBuf::from)
-            .filter(|path| summary_of(path, self.summary.as_deref(), self.receiver.as_deref(), p));
+        let summary = named.map(PathBuf::from).and_then(|path| {
+            summary_of(&path, self.summary.as_deref(), self.receiver.as_deref(), p)
+        });
         Ok(match summary {
             Some(summary) => files.watch(summary),
             None => files,

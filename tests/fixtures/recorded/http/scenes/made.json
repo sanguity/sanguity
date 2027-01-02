@@ -15,6 +15,31 @@
   "ground": [
    "answers",
    "table"
+  ],
+  "notify": [
+   "answers",
+   "table",
+   "received"
+  ],
+  "offsite": [
+   "answers",
+   "table",
+   "received"
+  ],
+  "outside": [
+   "answers",
+   "table",
+   "received"
+  ],
+  "provider": [
+   "answers",
+   "table",
+   "received"
+  ],
+  "receiver": [
+   "answers",
+   "table",
+   "summaries"
   ]
  },
  "done": true

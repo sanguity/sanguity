@@ -17,6 +17,7 @@ path = "tests/child/wall_child.rs"
 doc = false
 
 [dependencies]
+aes.workspace = true
 bzip2.workspace = true
 crc32fast.workspace = true
 encoding_rs.workspace = true
@@ -24,13 +25,15 @@ flate2.workspace = true
 hmac.workspace = true
 indexmap.workspace = true
 libm.workspace = true
+md-5.workspace = true
 pycompat.workspace = true
-rustix = { workspace = true, features = ["net", "process", "thread"], optional = true }
+rustix = { workspace = true, features = ["event", "net", "process", "thread"], optional = true }
 sha1.workspace = true
 sha2.workspace = true
 store.workspace = true
 vault.workspace = true
 zeroize.workspace = true
+zlib-rs.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

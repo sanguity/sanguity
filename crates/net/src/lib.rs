@@ -13,15 +13,11 @@ pub mod proxy;
 pub mod tls;
 pub mod words;
 
-pub use client::{Answer, Ask, Gateway, SendBody};
+pub use address::{host_of, local as local_address, norm};
+pub use client::{Answer, Ask, Gateway, Heed, SendBody, Step};
+pub use dial::{Clock, Resolve};
 pub use loopback::loopback;
-pub use permit::{Permit, Policy, Purpose};
-pub use proxy::Proxy;
+pub use permit::{NotNoted, Permit, Policy, Purpose};
+pub use proxy::{Kind, Proxy};
+pub use tls::Roots;
 pub use words::NetError;
-
-// what the way out is built on, named here so that it is built on every target before anything uses it
-use http_body_util as _;
-use hyper_util as _;
-use pycompat as _;
-use rustls_native_certs as _;
-use tokio_rustls as _;

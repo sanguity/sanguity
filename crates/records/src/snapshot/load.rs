@@ -1,5 +1,7 @@
 //! One profile's rows as the store holds them, and its files
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::fmt;
 use std::fs::{self, File};
 use std::io::{self, ErrorKind, Read as Bytes};
@@ -27,6 +29,9 @@ use super::rows::{COLUMNS, Columns, Rows, RowsError};
 /// The most one load builds, counted as each row and column it holds at its size in memory, and the text of each, JSON
 /// as it is read
 pub const MOST_BUILT: usize = 1 << 30;
+
+/// What says how long a sealed file is
+const HEAD: u64 = 19;
 
 /// The tables only a phone's database has, which its rows layer alone holds
 const PHONES: [&str; 2] = ["meta", "sqlite_sequence"];
@@ -128,6 +133,9 @@ impl fmt::Display for LoadError {
 }
 
 impl std::error::Error for LoadError {}
+
+/// Where an emptied cell is a record or a correction that can't be read, and not one that says nothing
+const EMPTIED: [(&str, &str); 3] = [("events", "body"), ("events", "detail"), ("edits", "value")];
 
 /// What a load may still build
 struct Room {
@@ -293,8 +301,16 @@ fn table(
                 continue;
             };
             let nested = (table, column) == NESTED;
-            let (value, count) = cell(held, json.contains(&column), nested, ring, room);
-            if count {
+            let emptied = matches!(&held, Held::Text(text) if text.is_empty())
+                && EMPTIED.contains(&(table, column));
+            let (value, count) = match emptied {
+                true => (Some(Value::Null), true),
+                false => cell(held, json.contains(&column), nested, ring, room),
+            };
+            // a stored record that opens but is no object says nothing of itself: counted with those that don't open
+            let no_record = (table, column) == ("events", "body")
+                && matches!(&value, Some(value) if !matches!(value, Value::Object(_)));
+            if count || no_record {
                 odd.push(column);
             }
             row.push((column.into(), value));
@@ -490,6 +506,41 @@ pub fn load_within(
     Ok(Some((key, rows)))
 }
 
+/// The profile's rows of `tables` alone, read as [`load`] reads them and building no more than `most`. `Constraint`
+/// for a name that is no table's; `Body` where "profiles" is asked for and the profile's own row can't be read
+pub fn part(
+    read: &Read<'_>,
+    ring: &Keyring,
+    profile: i64,
+    tables: &[&str],
+    most: usize,
+) -> Result<Rows, LoadError> {
+    let mut room = Room {
+        left: most,
+        over: false,
+    };
+    let mut rows = Rows::default();
+    let known = |table: &&str| COLUMNS.iter().any(|(name, _)| name == table);
+    if !tables.iter().all(known) {
+        return Err(StoreError::Constraint.into());
+    }
+    for &(name, columns) in COLUMNS.iter().filter(|(name, _)| tables.contains(name)) {
+        table(
+            &mut rows,
+            read,
+            ring,
+            ProfileId(profile),
+            (name, columns),
+            &mut room,
+        )?;
+    }
+    let own = rows.unread.iter().find(|(table, ..)| *table == "profiles");
+    if let Some((table, column, _)) = own {
+        return Err(StoreError::Body { table, column }.into());
+    }
+    Ok(rows)
+}
+
 /// A profile's files in the data folder, those its rows name in the folders outside, and what a receiver wrote
 pub struct Files<'a> {
     folder: Folder,
@@ -497,6 +548,33 @@ pub struct Files<'a> {
     profile: i64,
     outside: Vec<PathBuf>,
     summary: Option<PathBuf>,
+    real: Real,
+}
+
+/// The real path of each folder asked for, worked out once: a list of a thousand documents asks for the same few
+#[derive(Default)]
+struct Real(RefCell<HashMap<PathBuf, PathBuf>>);
+
+impl Real {
+    /// One that isn't there is asked for again: it may be made meanwhile
+    fn folder(&self, folder: &Path) -> io::Result<PathBuf> {
+        if let Some(real) = self.0.borrow().get(folder) {
+            return Ok(real.clone());
+        }
+        let real = fs::canonicalize(folder)?;
+        self.0.borrow_mut().insert(folder.to_owned(), real.clone());
+        Ok(real)
+    }
+
+    /// A file's own, by its folder's; whatever it leads to where it is a link itself
+    fn file(&self, path: &Path) -> io::Result<PathBuf> {
+        match (path.parent(), path.file_name()) {
+            (Some(folder), Some(name)) if !fs::symlink_metadata(path)?.is_symlink() => {
+                Ok(self.folder(folder)?.join(name))
+            }
+            _ => fs::canonicalize(path),
+        }
+    }
 }
 
 impl fmt::Debug for Files<'_> {
@@ -515,6 +593,7 @@ impl<'a> Files<'a> {
             profile,
             outside,
             summary: None,
+            real: Real::default(),
         }
     }
 
@@ -621,9 +700,9 @@ impl Files<'_> {
     /// the folders outside and in no profile's, or the receiver's for it. With whether it is in its own, where
     /// everything is sealed
     fn found(&self, file: &FileRef) -> Result<(PathBuf, bool), FileError> {
-        let real = fs::canonicalize(self.path(file)?).map_err(failed)?;
+        let real = self.real.file(&self.path(file)?).map_err(failed)?;
         let within =
-            |folder: &Path| fs::canonicalize(folder).is_ok_and(|folder| real.starts_with(folder));
+            |folder: &Path| (self.real.folder(folder)).is_ok_and(|folder| real.starts_with(folder));
         let own = within(&self.own());
         let profiles = within(&self.folder.data().join("profiles"));
         let allowed = own
@@ -717,5 +796,15 @@ impl Attached for Files<'_> {
 
     fn same(&self, a: &FileRef, b: &FileRef) -> bool {
         matches!((self.path(a), self.path(b)), (Ok(a), Ok(b)) if a == b)
+    }
+
+    /// By its length and its first bytes
+    fn size(&self, file: &FileRef) -> Option<u64> {
+        let (path, _) = self.found(file).ok()?;
+        let file = File::open(path).ok()?;
+        let length = file.metadata().ok()?.len();
+        let mut head = Vec::new();
+        file.take(HEAD).read_to_end(&mut head).ok()?;
+        stream::plain_size(length, &head).ok()
     }
 }

@@ -12,7 +12,7 @@ use records::import::Open;
 use store::rows::ProfileId;
 use store::tx::Read;
 
-use super::{add, clean, create, finish, finish_with, ready_files};
+use super::{SealedJob, add, clean, create, finish, finish_with, ready_files};
 use crate::call::{By, Call};
 use crate::common::Made;
 use crate::common::desk::parts;
@@ -76,7 +76,7 @@ fn a_ready_upload_s_files_are_read_through_their_own_door() -> Made<()> {
     };
     assert_eq!((file.path.as_str(), file.bytes), ("notes/a.txt", 7));
     assert_eq!(file.zip, None);
-    let open = file.open(d.store().keys())?;
+    let open = file.open(&SealedJob::new(d.store().shared_keys()))?;
     let mut got = [0; 7];
     assert_eq!(open.read_at(0, &mut got), Ok(7));
     assert_eq!(&got, b"made up");

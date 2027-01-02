@@ -252,3 +252,83 @@ fn a_statement_of_any_kind_that_changes_a_row_touches_a_write() -> Done {
     assert!(!all("UPDATE meta SET v = '1' WHERE k = 'none'")?.value);
     Ok(())
 }
+
+/// A write that puts a row in `meta` and then does `steps`
+fn with_steps(store: &Store, steps: impl FnOnce(&Write<'_>)) -> Result<Saved<()>, StoreError> {
+    store.write(
+        |_| Ok::<_, StoreError>(()),
+        |w| {
+            w.db()?
+                .execute_batch("INSERT INTO meta(k, v) VALUES('made', '1')")?;
+            steps(w);
+            Ok::<_, StoreError>(())
+        },
+    )
+}
+
+#[test]
+fn a_write_that_is_still_owed_a_step_is_not_saved() -> Done {
+    let (_, store) = opened("owed")?;
+    let ran = Arc::new(Mutex::new(0));
+    let heard = ran.clone();
+    let owed = with_steps(&store, |w| {
+        w.owe("made");
+        w.after_commit(move || *heard.lock().unwrap() += 1);
+    });
+    assert!(matches!(owed, Err(StoreError::Sql { .. })), "{owed:?}");
+    assert_eq!((rows(&store)?, *ran.lock().unwrap()), (0, 0));
+    // one step of two done, and another's
+    for other in ["made", "another"] {
+        let owed = with_steps(&store, |w| {
+            w.owe("made");
+            w.owe(other);
+            w.paid("made");
+        });
+        assert!(owed.is_err(), "{other}");
+        assert_eq!(rows(&store)?, 0);
+    }
+    // what is paid under another word pays for nothing here
+    let owed = with_steps(&store, |w| {
+        w.owe("made");
+        w.paid("another");
+    });
+    assert!(owed.is_err());
+    // a step that was never owed pays for nothing
+    let owed = with_steps(&store, |w| {
+        w.paid("made");
+        w.owe("made");
+    });
+    assert!(owed.is_err());
+    with_steps(&store, |w| {
+        w.owe("made");
+        w.owe("made");
+        w.paid("made");
+        w.paid("made");
+    })?;
+    assert_eq!(rows(&store)?, 1);
+    Ok(())
+}
+
+#[test]
+fn a_trial_write_ends_well_only_where_the_write_would_be_saved() -> Done {
+    let (_, store) = opened("tried")?;
+    let mut copy = store.copied()?;
+    let mut tried = |steps: &dyn Fn(&Write<'_>)| {
+        copy.write(
+            |_| Ok::<_, StoreError>(()),
+            |w| {
+                steps(w);
+                Ok::<_, StoreError>(())
+            },
+        )
+    };
+    let spoilt = tried(&|w| w.spoil());
+    assert!(matches!(spoilt, Err(StoreError::Sql { .. })), "{spoilt:?}");
+    let owed = tried(&|w| w.owe("made"));
+    assert!(matches!(owed, Err(StoreError::Sql { .. })), "{owed:?}");
+    tried(&|w| {
+        w.owe("made");
+        w.paid("made");
+    })?;
+    Ok(())
+}

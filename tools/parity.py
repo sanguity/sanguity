@@ -106,6 +106,7 @@ def _covers():
         "names::LabNames::canonical": "names::LabNames::built_in names::LabNames::as_reported names::LabNames::canonical",
         "names::LabNames::read": "names::LabNames::read",
         "names::LabNames::loinc_of": "names::LabNames::loinc_of",
+        "names::LabNames::learned": "names::LabNames::learned",
         "names::LabNames::series": "names::LabNames::series",
         "names::LabNames::specimen_said": "names::LabNames::specimen_said",
         "names::LabNames::resolve": "names::LabNames::resolve names::SeriesUnits::add",
@@ -315,6 +316,11 @@ class Make:
         name = c.choice(lab_words()[0]) if c.randrange(4) else c.choice([self.word(), "", self.text(8)])
         return c.choice([name, name, name.upper(), name.lower(), f" {name}\t"])
 
+    def learned(self):
+        from server.importers import common
+        name = self.c.choice(sorted(common.learned_alias()))
+        return self.c.choice([name, name, name.upper(), name + " "])
+
     def loinc(self):
         c = self.c
         return c.choice(["", "", c.choice(lab_words()[1]), f" {c.choice(lab_words()[1])} ", "99999-9", self.text(8)])
@@ -468,6 +474,7 @@ def _generators():
         "names::LabNames::canonical": lambda m: [name := m.lab_name(), m.loinc(), m.reported(name)],
         "names::LabNames::read": lambda m: [m.lab_name(), m.loinc()],
         "names::LabNames::loinc_of": lambda m: [name := m.lab_name(), m.reported(name)],
+        "names::LabNames::learned": lambda m: [m.c.choice([m.lab_name(), m.learned()])],
         "names::LabNames::series": lambda m: [name := m.lab_name(), m.loinc(),
                                               [m.panel() for _ in range(m.c.randrange(3))],
                                               m.c.choice([None, m.panel()]), m.reported(name)],
@@ -714,6 +721,7 @@ def _direct():
         "names::LabNames::canonical": reading(common.canonical_lab),
         "names::LabNames::read": common.canonical_lab,
         "names::LabNames::loinc_of": reading(common.loinc_of),
+        "names::LabNames::learned": lambda name: common.learned_alias().get(name),
         "names::LabNames::series": reading(
             lambda name, loinc, panels, specimen: common.series_name(name, loinc, *panels, specimen=specimen)),
         "names::LabNames::specimen_said": lambda name, panels, specimen:

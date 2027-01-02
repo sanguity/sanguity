@@ -128,6 +128,40 @@ impl Folder {
     }
 }
 
+/// A file that is in a profile's own folder, by its full path with no link in it. Only [`Folder::file`] makes one
+#[derive(Clone)]
+pub struct ProfileFile {
+    profile: i64,
+    path: PathBuf,
+}
+
+impl ProfileFile {
+    pub fn profile(&self) -> i64 {
+        self.profile
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+}
+
+impl fmt::Debug for ProfileFile {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("ProfileFile")
+    }
+}
+
+impl Folder {
+    /// The file at `path`, where it is one in the profile's folder once every link is followed
+    pub fn file(&self, profile: i64, path: &Path) -> Option<ProfileFile> {
+        // what can't be followed to its end is no file of the profile's
+        let folder = fs::canonicalize(self.profile(profile)).ok()?; // weakened: as said
+        let path = fs::canonicalize(path).ok()?; // weakened: as said
+        let within = path.starts_with(folder) && path.is_file();
+        within.then_some(ProfileFile { profile, path })
+    }
+}
+
 impl fmt::Debug for Folder {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Folder")

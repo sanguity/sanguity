@@ -9,6 +9,10 @@ use crate::call::Call;
 use crate::desk::Desk;
 use crate::uploads::Written;
 
+/// The most bytes that second and later copies of the export's photos add up to in one load, each counted as no less
+/// than 4,096
+const AGAIN_MOST: u64 = 64 << 20;
+
 /// A record of the export that others name by its number
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum IdKind {
@@ -118,6 +122,8 @@ pub(crate) struct Back<'a> {
     pub(crate) owner: Option<UserId>,
     /// A phone's: the person's time on the clock, `YYYY-MM-DDTHH:MM`, past which no dose is loaded
     pub(crate) until: Option<Box<str>>,
+    /// The bytes that second and later copies of a photo may still add up to
+    pub(crate) again: u64,
 }
 
 impl<'a> Back<'a> {
@@ -140,6 +146,7 @@ impl<'a> Back<'a> {
             files,
             owner,
             until,
+            again: AGAIN_MOST,
         }
     }
 }
@@ -164,7 +171,7 @@ const _: () = {
 };
 const _: fn(&Back<'_>) = |b| {
     let _ = (&b.d, &b.p, &b.c, &b.ids, &b.counts, &b.photo); // weakened: only names them
-    let _ = (&b.files, &b.owner, &b.until); // weakened: only names them
+    let _ = (&b.files, &b.owner, &b.until, &b.again); // weakened: only names them
 };
 
 #[cfg(test)]

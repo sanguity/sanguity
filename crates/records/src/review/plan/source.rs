@@ -16,7 +16,7 @@ use crate::error::LogicError;
 use crate::snapshot::records::Map;
 
 /// The part of a FHIR meta.source that names its server for good: what's before any "#"
-pub(super) fn stable_source(src: Option<&Value>) -> &str {
+pub fn stable_source(src: Option<&Value>) -> &str {
     match src {
         Some(Value::Str(s)) => strip(s.split_once('#').map_or(s, |(base, _)| base)),
         _ => "",
@@ -79,7 +79,7 @@ fn day_key(key: &str) -> bool {
 }
 
 /// Whether a source key names one record of its source
-pub(super) fn record_key(key: &str) -> bool {
+pub fn record_key(key: &str) -> bool {
     !strip(key).is_empty() && !key.contains(":h:") && !day_key(key)
 }
 
@@ -429,7 +429,7 @@ pub(super) fn row_age(a: &Map, b: &Map) -> Option<bool> {
 
 /// The version of row `r` of a result event: its own record's (by its key, else its place), with the date its upload
 /// says it was made. Only what a source states: not a date alone.
-pub(super) fn row_version(body: &Value, own: Option<&str>, r: usize) -> Map {
+pub fn row_version(body: &Value, own: Option<&str>, r: usize) -> Map {
     let v = object_of(body).and_then(version);
     let named = own.map_or_else(|| format!("#{r}"), str::to_owned);
     let mine = v

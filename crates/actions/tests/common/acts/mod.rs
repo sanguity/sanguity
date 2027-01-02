@@ -2,6 +2,7 @@
 
 pub mod cycle;
 pub mod docs;
+pub mod doses;
 pub mod fixes;
 pub mod imports;
 pub mod meds;

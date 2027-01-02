@@ -60,7 +60,7 @@ fn full(columns: Columns) -> Job {
     a.hints = vec!["clinic".to_owned()];
     a.money_out = Some(MoneyOut::new(value(r#""negative""#)));
     a.account_key = Some(AccountKey::new("made-up".to_owned()));
-    a.scan = Scan::rebuild(&value(r#"{"pages": [], "count": 0}"#));
+    a.scan = Scan::words(&value(r#"{"pages": [], "count": 0}"#));
     a.named = vec![("paid".to_owned(), Column::Named("Paid".to_owned()))];
     a.org = Some(String::new());
     a.tag = Some("tag".to_owned());
@@ -108,6 +108,16 @@ fn same(sent: &Job, got: &Job) {
     assert!(a.org == b.org && a.tag == b.tag);
 }
 
+/// A job carries a scan's words; what was read of one is no job's
+#[test]
+fn a_job_with_rows_for_its_scan_is_none() {
+    let rows = r#"{"rows": [], "unread": [], "report": {"layout": "quest", "provider": "", "specimen": ""}}"#;
+    let mut sent = full(Columns::Known);
+    sent.ask.scan = Scan::rows(&value(rows));
+    assert!(sent.ask.scan.is_some());
+    assert!(decode(&encode(&sent, &WallLimits::default())).is_none());
+}
+
 #[test]
 fn a_job_comes_out_as_it_went_in() {
     let limits = WallLimits {
@@ -117,6 +127,8 @@ fn a_job_comes_out_as_it_went_in() {
         answer_bytes: 456,
         parsed_bytes: 7,
         wave_bytes: 8,
+        copy_file: 9,
+        copy_all: 10,
     };
     let all = Columns::All(vec![(Field::Test, Column::Named(String::new()))]);
     let per = Columns::PerFile(BTreeMap::from([(

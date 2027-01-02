@@ -20,7 +20,7 @@ use records::Edition;
 use sha2::{Digest, Sha256};
 use store::activity::System;
 use store::raw::{self, Cell, Change};
-use store::rows::people::Role;
+use store::rows::people::{Role, profiles};
 use store::rows::{ProfileId, UserId};
 use vault::password::Pepper;
 
@@ -369,8 +369,30 @@ impl Names {
 
 // ------------------------------------------------------------ what is written short
 
+/// This run's random values, as a hash leaves them out
+pub struct Drawn {
+    random: Randoms,
+    /// Those of digits alone, which `Randoms` takes for ordinary text: each is marked as one drawn
+    digits: Vec<String>,
+}
+
+impl Drawn {
+    /// `drawn`: the values, `itself` saying which of them are written as the recording has them
+    fn new(drawn: &[String], itself: impl Fn(&str) -> bool) -> Drawn {
+        let alone = |v: &&String| v.len() >= 8 && v.bytes().all(|b| b.is_ascii_digit());
+        let digits = drawn.iter().filter(alone).filter(|v| !itself(v));
+        let digits: BTreeSet<&String> = digits.collect();
+        let mut all = drawn.to_vec();
+        all.extend(digits.iter().map(|v| format!("v{v}")));
+        Drawn {
+            random: Randoms::new(&all),
+            digits: digits.into_iter().cloned().collect(),
+        }
+    }
+}
+
 /// The hash that stands beside what a recording leaves out (`acts.digest`)
-fn digest(value: &Value, random: &Randoms) -> Value {
+fn digest(value: &Value, drawn: &Drawn) -> Value {
     let canonical = match value {
         // the canonical form's mark of bytes, which a value of that shape would not be written as
         Value::Object(map) if map.contains_key("~bytes") => {
@@ -378,12 +400,20 @@ fn digest(value: &Value, random: &Randoms) -> Value {
         }
         value => canon::dumps(value),
     };
-    Value::Str(canon::hashed(&canonical, random).0)
+    let marked = drawn.digits.iter().fold(canonical, |text, value| {
+        text.replace(value.as_str(), &format!("v{value}"))
+    });
+    Value::Str(canon::hashed(&marked, &drawn.random).0)
+}
+
+/// The hash of a value as this run makes it, `drawn` being the random values it drew
+pub fn hashed_here(value: &Value, drawn: &[String]) -> Value {
+    digest(value, &Drawn::new(drawn, |_| false))
 }
 
 /// `ours` written as `recorded` is: a long list by its ends, the records by their keys, an answer by a part of it, each
 /// with the hash of the whole. `own`: what the recording keeps under `brief` isn't a part of the answer
-fn written_as(recorded: &Value, ours: &Value, random: &Randoms, own: bool) -> Value {
+fn written_as(recorded: &Value, ours: &Value, random: &Drawn, own: bool) -> Value {
     let short = |keys: &[&str]| match recorded {
         Value::Object(map) => {
             map.len() == keys.len() && keys.iter().all(|key| map.contains_key(key))
@@ -1149,7 +1179,20 @@ impl Case {
             .headers
             .iter()
             .find(|(name, _)| *name == "x-records-rev");
-        if rev.and_then(|(_, rev)| rev.as_deref()) != Some(opened.rev.0.to_string().as_str()) {
+        let profile = ProfileId(profile.unwrap_or(1));
+        let created = self.desk.see(&call, profile, Role::Viewer, |r| {
+            Ok(profiles::get(r, profile)?.map(|row| row.created))
+        })?;
+        let rev = rev.and_then(|(_, rev)| rev.as_deref());
+        let recorded = match step.get("answer_headers") {
+            Some(Value::Object(headers)) => match headers.get("x-records-rev") {
+                Some(Value::Str(recorded)) => recorded.as_str(),
+                _ => "",
+            },
+            _ => "",
+        };
+        let named = |created| names_revision(rev, recorded, opened.rev.0, created);
+        if !created.is_some_and(named) {
             return Ok(Some(
                 "records: x-records-rev isn't the database's".to_owned(),
             ));
@@ -1174,7 +1217,7 @@ impl Case {
 
     /// This run's random values: those paired, those the rows hold, those the step says, and what was put in as it was
     /// recorded
-    fn random(&mut self, after: &Held, drawn: &[String]) -> Made<Randoms> {
+    fn random(&mut self, after: &Held, drawn: &[String]) -> Made<Drawn> {
         let mut all: Vec<String> = self.names.theirs.keys().cloned().collect();
         let mut fresh = held::drawn(&self.desk, after)?;
         fresh.extend(drawn.iter().cloned());
@@ -1187,11 +1230,14 @@ impl Case {
         // what was put in as recorded stands for itself alone
         fresh.retain(|value| !self.names.carried.contains(value));
         self.names.fresh = fresh;
-        Ok(Randoms::new(&all))
+        let carried = &self.names.carried;
+        Ok(Drawn::new(&all, |v| {
+            carried.contains(v) || self.theirs.iter().any(|t| t == v)
+        }))
     }
 
     /// Where the rows and files changed aren't the step's
-    fn changes(&mut self, step: &Object, after: &Held, random: &Randoms) -> Option<String> {
+    fn changes(&mut self, step: &Object, after: &Held, random: &Drawn) -> Option<String> {
         let empty = pairs(Vec::new());
         let rows = sorted(held::plain(step.get("rows").unwrap_or(&empty).clone()));
         let ours = written_as(
@@ -1220,7 +1266,7 @@ impl Case {
         &mut self,
         step: &Object,
         reply: Reply,
-        random: &Randoms,
+        random: &Drawn,
         own: bool,
     ) -> Option<String> {
         let recorded = int(step, "status");
@@ -1320,7 +1366,9 @@ impl Case {
                 self.meanwhile = None;
             }
             let empty = pairs(Vec::new());
-            let rows = held::plain(step.get("rows").unwrap_or(&empty).clone());
+            // what this run drew stands where the recording's is named: a profile made here has its own uid
+            let rows = step.get("rows").unwrap_or(&empty);
+            let rows = held::plain(self.names.put_ours(rows));
             let files: Vec<Value> = array(step.get("files"), "files")?
                 .iter()
                 .map(|file| held::plain(file.clone()))
@@ -1527,6 +1575,16 @@ fn run(area: &Area<'_>, folder: &Path, edition: Edition, scratch: &str) -> Made<
 /// Every case under `folder`, an area's recording, asked of `area`. `scratch`: a name no other test uses
 pub fn replay(area: &Area<'_>, folder: &Path, edition: Edition, scratch: &str) -> Made<Ran> {
     run(area, folder, edition, scratch)
+}
+
+/// Whether an answer's revision header is the database's revision `rev`, written as the `recorded` one is: 0.4.2's
+/// names when the profile was `created` beside it, a recording made by hand may not
+pub fn names_revision(header: Option<&str>, recorded: &str, rev: i64, created: i64) -> bool {
+    let wanted = match recorded.contains('.') {
+        true => format!("{rev}.{created}"),
+        false => rev.to_string(),
+    };
+    header == Some(wanted.as_str())
 }
 
 /// [`replay`] with no step asked of an action: each is put in as recorded, and read back. `cut` as [`Area::cut`]

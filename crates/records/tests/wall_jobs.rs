@@ -481,9 +481,9 @@ fn only_me_is_read_whole() {
 
 #[cfg(all(target_os = "linux", not(target_arch = "arm")))]
 mod process {
-    use std::fs::{self, File};
+    use std::fs;
     use std::path::{Path, PathBuf};
-    use std::sync::{Mutex, MutexGuard, PoisonError};
+    use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
     use std::time::{Duration, Instant};
 
     use records::read::photo::Removed;
@@ -492,6 +492,9 @@ mod process {
     use records::wall::{Rewritten, Sent, WallLimits, Work, WorkDone, run_job};
 
     use super::*;
+
+    /// A file as the parent takes it
+    type Held = Arc<dyn Open + Send + Sync>;
 
     /// One test starts processes at a time
     fn alone() -> MutexGuard<'static, ()> {
@@ -518,10 +521,8 @@ mod process {
             link
         }
 
-        fn file(&self, raw: &[u8]) -> File {
-            let path = self.0.join("file");
-            fs::write(&path, raw).unwrap();
-            File::open(path).unwrap()
+        fn file(&self, raw: &[u8]) -> Held {
+            Arc::new(Mem(raw.to_vec()))
         }
     }
 
@@ -535,22 +536,37 @@ mod process {
 
     type Done = (Result<WorkDone, WallError>, Vec<Sent>);
 
-    /// `work` on a file of `raw`, done by `exe`; what it was given, but for the waiting
+    /// `work` on a file of `raw`, done by `exe`; what it was given, but for the waiting. It is done twice, with the file
+    /// asked for in parts and handed over as a copy, and both are to come to the same.
     fn job(folder: &Folder, exe: &str, work: &Work, raw: &[u8]) -> Done {
-        let mut given = Vec::new();
-        let done = run_job(
-            &folder.link(exe),
-            work,
-            &[folder.file(raw)],
-            &WallLimits::default(),
-            &mut |sent| {
-                if sent != Sent::Waiting {
-                    given.push(sent);
-                }
-                ControlFlow::Continue(())
-            },
+        let [parts, copied] = [0, u64::MAX].map(|most| {
+            let limits = WallLimits {
+                copy_file: most,
+                copy_all: most,
+                ..WallLimits::default()
+            };
+            let mut given = Vec::new();
+            let done = run_job(
+                &folder.link(exe),
+                work,
+                &[folder.file(raw)],
+                &limits,
+                &mut |sent| {
+                    if sent != Sent::Waiting {
+                        given.push(sent);
+                    }
+                    ControlFlow::Continue(())
+                },
+            );
+            (done, given)
+        });
+        assert!(
+            parts == copied,
+            "{:?} in parts, {:?} as a copy",
+            parts.0,
+            copied.0
         );
-        (done, given)
+        parts
     }
 
     fn copied(given: Vec<Sent>) -> Vec<u8> {
@@ -691,6 +707,71 @@ mod process {
             &mut |_| ControlFlow::Break(()),
         );
         assert_eq!(done, Err(WallError::Stopped));
+    }
+
+    /// A file of which each read takes a while
+    struct Slow(Mem);
+
+    impl Open for Slow {
+        fn open(&self) -> Result<Box<dyn io::Read + '_>, OpenError> {
+            self.0.open()
+        }
+
+        fn size(&self) -> Result<u64, OpenError> {
+            self.0.size()
+        }
+
+        fn read_at(&self, at: u64, buf: &mut [u8]) -> Result<usize, OpenError> {
+            std::thread::sleep(Duration::from_millis(300));
+            let most = buf.len().min(1 << 16);
+            self.0.read_at(at, &mut buf[..most])
+        }
+    }
+
+    #[test]
+    fn a_job_is_ended_while_its_parts_are_read() {
+        let _one = alone();
+        let folder = Folder::new("slow-parts");
+        let raw = format!("[\"{}\"]", "a".repeat(4 << 20)).into_bytes();
+        let file: Held = Arc::new(Slow(Mem(raw)));
+        // as a copy that is being made and as parts that are asked for
+        for most in [0, u64::MAX] {
+            let limits = WallLimits {
+                copy_file: most,
+                copy_all: most,
+                ..WallLimits::default()
+            };
+            let started = Instant::now();
+            let done = run_job(
+                &folder.link("reader"),
+                &Work::OnlyMe,
+                std::slice::from_ref(&file),
+                &limits,
+                &mut |_| {
+                    if started.elapsed() < Duration::from_secs(1) {
+                        ControlFlow::Continue(())
+                    } else {
+                        ControlFlow::Break(())
+                    }
+                },
+            );
+            assert_eq!(done, Err(WallError::Stopped), "{most}");
+            assert!(started.elapsed() < Duration::from_secs(3), "{most}");
+            let short = WallLimits {
+                time: Duration::from_secs(1),
+                ..limits
+            };
+            let started = Instant::now();
+            let done = run_job(
+                &folder.link("reader"),
+                &Work::OnlyMe,
+                std::slice::from_ref(&file),
+                &short,
+                &mut |_| ControlFlow::Continue(()),
+            );
+            assert_eq!(done, Err(WallError::Late), "{most}");
+            assert!(started.elapsed() < Duration::from_secs(3), "{most}");
+        }
     }
 
     fn frames(of: &[(Kind, &[u8])]) -> Vec<u8> {

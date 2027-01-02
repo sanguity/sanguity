@@ -2,6 +2,13 @@
 //!
 //! The parent sends the job, as its length in four bytes and its JSON, and then the files' descriptors, a byte with each
 //! batch. The child answers in frames: the length of the body in four bytes, one byte for the kind, and the body.
+//!
+//! Between the job and the descriptors the parent says how each file comes, nine bytes each ([`Way`]). A file that isn't
+//! handed over as a copy is asked for in parts, over a socket whose descriptor comes after the copies'. A question is
+//! the file's number in four bytes, the place in eight and the length in four; its answer is one byte (0, or 1 where the
+//! part can't be read), the length in four, and the bytes. One is answered before the next is read.
+
+use crate::import::OpenError;
 
 /// The most bytes of one frame's body
 pub const MAX_BODY: usize = 1 << 20;
@@ -11,6 +18,66 @@ pub const HEAD: usize = 5;
 pub(super) const BATCH: usize = 253;
 /// The most characters of a recording's key
 pub(super) const MAX_KEY: usize = 200;
+
+/// The bytes of one way a file comes
+pub(super) const WAY: usize = 9;
+/// The bytes of a question for a part
+pub(super) const QUESTION: usize = 16;
+/// The bytes of an answer before the part itself
+pub(super) const ANSWER: usize = 5;
+
+/// How a file of the job comes to the child
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Way {
+    /// As a descriptor of a sealed copy
+    Copied,
+    /// In parts as they are asked for; its size, or why it has none
+    Parts(Result<u64, OpenError>),
+}
+
+impl Way {
+    pub(super) fn bytes(self) -> [u8; WAY] {
+        let (tag, size) = match self {
+            Way::Copied => (0, 0),
+            Way::Parts(Ok(size)) => (1, size),
+            Way::Parts(Err(OpenError::Missing)) => (2, 0),
+            Way::Parts(Err(OpenError::Unreadable)) => (3, 0),
+        };
+        let [a, b, c, d, e, f, g, h] = size.to_be_bytes();
+        [tag, a, b, c, d, e, f, g, h]
+    }
+
+    pub(super) fn read(bytes: [u8; WAY]) -> Option<Way> {
+        let [tag, size @ ..] = bytes;
+        Some(match tag {
+            0 => Way::Copied,
+            1 => Way::Parts(Ok(u64::from_be_bytes(size))),
+            2 => Way::Parts(Err(OpenError::Missing)),
+            3 => Way::Parts(Err(OpenError::Unreadable)),
+            _ => return None,
+        })
+    }
+}
+
+pub(super) fn question(file: u32, at: u64, length: u32) -> [u8; QUESTION] {
+    let mut out = [0; QUESTION];
+    let bytes = file.to_be_bytes().into_iter().chain(at.to_be_bytes());
+    let bytes = bytes.chain(length.to_be_bytes());
+    out.iter_mut()
+        .zip(bytes)
+        .for_each(|(out, byte)| *out = byte);
+    out
+}
+
+/// The file, the place and the length a question asks for
+pub(super) fn asked_for(question: [u8; QUESTION]) -> (u32, u64, u32) {
+    let [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p] = question;
+    (
+        u32::from_be_bytes([a, b, c, d]),
+        u64::from_be_bytes([e, f, g, h, i, j, k, l]),
+        u32::from_be_bytes([m, n, o, p]),
+    )
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {

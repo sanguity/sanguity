@@ -79,7 +79,7 @@ class Pages(Temp):
     def test_the_five_sets(self):
         self.assertEqual([c["pdf"]["fixture"] for c in kept("fixtures")], list(pages.fixtures_pdfs(FIXTURES)))
         self.assertEqual({name: len(kept(name)) for name in pages.SETS},
-                         {"fixtures": 12, "tests": 1146, "variants": 40, "prints": 20, "features": 9})
+                         {"fixtures": 12, "tests": 1146, "variants": 40, "prints": 20, "features": 10})
         self.assertEqual([c["case"] for c in kept("variants")], [f"variants/v{i:02d}" for i in range(40)])
         self.assertEqual([c["case"] for c in kept("prints")], [f"prints/d{i:02d}" for i in range(20)])
         for name in ("variants", "prints"):
@@ -129,7 +129,7 @@ class Pages(Temp):
         own = ("features.", "feature-blobs.", "manifest.")
         self.assertEqual({n: raw for n, raw in after.items() if not n.startswith(own)},
                          {n: raw for n, raw in before.items() if not n.startswith(own)})
-        self.assertEqual(len(kept("features", packs)), 9)
+        self.assertEqual(len(kept("features", packs)), 10)
         again = run("--code", ROOT, "--packs", packs, "--out", self.path("again"))
         self.assertEqual(again.returncode, 0, again.stdout[-2000:] + again.stderr[-2000:])
         calls.write_pack(packs, "tests", kept("tests", packs)[1:])

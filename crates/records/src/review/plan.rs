@@ -20,11 +20,12 @@ use indexmap::IndexMap;
 use pycompat::json::Value;
 use pycompat::text::{decimal, join_words, lower};
 
+pub use self::apart::row_record;
 pub use self::compose::{Composed, compose};
 pub use self::dups::{Changed, Dups, Entry, Places, Rewrite, Update};
 pub use self::held::{held_by, withdrawn};
 pub use self::report::{report, samples, summarise};
-pub use self::source::{Renamed, dated, named, own_keys};
+pub use self::source::{Renamed, dated, named, own_keys, record_key, row_version, stable_source};
 pub use self::store::Store;
 pub use self::trim::{adds_anything, trim};
 use self::words::*;

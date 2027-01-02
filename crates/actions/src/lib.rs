@@ -45,7 +45,6 @@ pub use helper::{Given, Helper};
 pub use sweep::sweep;
 
 // what the actions are built on, named here so that it is built on every target before they use it
-use getrandom as _;
 use rustix as _;
 use sha2 as _;
 use zeroize as _;

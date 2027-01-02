@@ -17,14 +17,17 @@ use records::labs::{map as labs, shown};
 use records::snapshot::ctx::{Ctx, Settings};
 use records::snapshot::rows::Rows;
 use store::activity::Action;
+use store::rows::access;
 use store::rows::install::settings as rows_of;
 use store::rows::people::{Role, is_admin, profiles, role_of};
 use store::rows::{ProfileId, UserId};
 use store::tx::{Read, Write};
 
+use crate::access::apart;
 use crate::call::{By, Call};
 use crate::desk::{Desk, tell};
 pub use crate::desk::{Given, InForce};
+use crate::docs::catalogue;
 pub use crate::done::Whose;
 use crate::done::{ActionError, Denied, Done, Kind, Said};
 use crate::ears::Heard;
@@ -33,6 +36,8 @@ use held::{Layer, NEW_PEOPLE, layer, written};
 use registry::{Scope, Setting};
 
 const OWN_PAGE: &str = "That setting is saved from its own page.";
+/// The key documents' marks as they were kept once: a mark saved here is the documents' catalogue's
+const KEY_DOCS: &str = "keyDocs";
 const NO_SECTION: &str = "There's no such section.";
 /// The settings that name labs, which may be saved under a spelling since charted as another
 const CARRIED: [&str; 5] = [
@@ -407,6 +412,11 @@ fn readable(
     }
 }
 
+/// Whether the value is one the documents' catalogue takes: the marks of a profile's key documents
+fn marks(setting: &Setting, value: &Value) -> bool {
+    setting.key == KEY_DOCS && matches!(value, Value::Object(marks) if !marks.is_empty())
+}
+
 /// Writes a checked value, and what is done with it
 fn put(
     d: &Desk,
@@ -417,12 +427,8 @@ fn put(
     value: &Value,
     by: Option<UserId>,
 ) -> Result<(), ActionError> {
-    // a document's marks are the catalogue's, which isn't written here yet
-    if setting.key == "keyDocs" && !matches!(value, Value::Object(m) if m.is_empty()) {
-        return Err(Said::later().into());
-    }
     let text = written(value);
-    let value = match setting.private {
+    let saved = match setting.private {
         true => rows_of::Value::Sealed(&text),
         false => rows_of::Value::Plain(&text),
     };
@@ -432,7 +438,7 @@ fn put(
     }
     let set = rows_of::Set {
         key: setting.key,
-        value,
+        value: saved,
         changed: c.seconds(),
         changed_by: by.map(|user| user.0),
     };
@@ -441,7 +447,34 @@ fn put(
         Whose::Profile(profile) => rows_of::set_profile(w, profile, &set)?,
         Whose::Person(user) => rows_of::set_user(w, user, &set)?,
     }
-    wrote(d, w, whose, setting)
+    wrote(d, w, whose, setting)?;
+    match whose {
+        Whose::Profile(profile) if marks(setting, value) => move_marks(d, w, c, profile),
+        _ => Ok(()),
+    }
+}
+
+/// The marks of key documents that are saved as the setting made rows of the documents' catalogue, and the setting
+/// emptied: as they are saved, and of a setting that held them before. Marks that can't be read stay where they are, and
+/// on a server end the write
+pub(crate) fn move_marks(
+    d: &Desk,
+    w: &Write<'_>,
+    c: &Call<'_>,
+    profile: ProfileId,
+) -> Result<(), ActionError> {
+    let (whose, setting) = (Whose::Profile(profile), known(KEY_DOCS)?);
+    let saved = layer(d, w, whose)?;
+    if d.edition == Edition::Server && saved.hides(setting) {
+        return Err(ActionError::Unreadable);
+    }
+    match saved.values.get(setting.key) {
+        Some(Value::Object(marks)) if !marks.is_empty() => {
+            catalogue::keep_marks(d, w, c, profile, marks)?;
+            put(d, w, c, whose, setting, &Value::Object(Object::new()), None)
+        }
+        _ => Ok(()),
+    }
 }
 
 /// Removes the owner's row, and says whether there was one
@@ -459,7 +492,7 @@ fn clear(d: &Desk, w: &Write<'_>, whose: Whose, setting: &Setting) -> Result<boo
 
 fn wrote(d: &Desk, w: &Write<'_>, whose: Whose, setting: &Setting) -> Result<(), ActionError> {
     // the records carry a document's marks
-    if let (Whose::Profile(profile), "keyDocs") = (whose, setting.key)
+    if let (Whose::Profile(profile), KEY_DOCS) = (whose, setting.key)
         && let Some(rev) = profiles::records_rev(w, profile)?
     {
         let next = profiles::Change::RecordsRev(rev.saturating_add(1));
@@ -656,7 +689,11 @@ fn apply(
     let value = checked(setting.key, &value, &limits)?;
     put(d, w, c, at, setting, &value, user(c))?;
     log(d, w, c, at, named(setting))?;
-    Ok(Some(value))
+    // marks are in the catalogue by now, and the setting holds none
+    Ok(Some(match marks(setting, &value) {
+        true => Value::Object(Object::new()),
+        false => value,
+    }))
 }
 
 /// Asks who may of every change, then makes them all in one write
@@ -1150,12 +1187,17 @@ fn enforced(d: &Desk, read: Result<Layer, ActionError>) -> InForce {
                 origins_unread,
                 unreadable: false,
                 unnamed: saved.unnamed,
+                older: false,
             };
             d.last_read(|last| last.in_force = Some(read.clone()));
             read
         }
         Err(_) => d
             .last_read(|last| last.in_force.clone())
+            .map(|read| InForce {
+                older: true,
+                ..read
+            })
             .unwrap_or_else(|| {
                 let mut values: BTreeMap<_, _> = defaults().collect();
                 values.extend(held::strictest());
@@ -1171,6 +1213,90 @@ fn enforced(d: &Desk, read: Result<Layer, ActionError>) -> InForce {
         out.values = defaults().collect();
     }
     out
+}
+
+/// The value in force of one of the install's settings, as the write that asks it has it
+pub(crate) fn install_value(d: &Desk, w: &Write<'_>, key: &str) -> Option<Value> {
+    enforced(d, layer(d, w, Whose::Install)).values.remove(key)
+}
+
+/// A person's saved views of a profile's documents, by the profile's uid
+const VIEWS: &str = "documents.views";
+
+/// The saved views a row holds; None where they don't read
+fn views_of(w: &Write<'_>, id: i64) -> Option<Object> {
+    let row = rows_of::by_number(w, id).ok().flatten()?; // weakened: a row that doesn't read is left as it is
+    let text = match &row.sealed {
+        Some(sealed) => w.open(sealed).ok().map(|text| text.to_string()), // weakened: as above
+        None => row.value,
+    };
+    match text.as_deref().and_then(held::read_value) {
+        Some(Value::Object(views)) => Some(views),
+        _ => None,
+    }
+}
+
+/// Takes from every account's saved views those of a profile it has no access to any more, and the row where none are
+/// left (`docviews.drop_without_access`). On a phone, whose one person has every profile, only those of `removed`, the
+/// uid of one being deleted. Of two rows of an account's alike neither is taken for what was saved, and both go
+pub(crate) fn drop_views(
+    d: &Desk,
+    w: &Write<'_>,
+    c: &Call<'_>,
+    removed: Option<&str>,
+) -> Result<(), ActionError> {
+    let phone = d.edition == Edition::Phone;
+    let Some(setting) = registry::get(VIEWS) else {
+        return Ok(());
+    };
+    let members = access::member_uids(w)?;
+    for (user, ids) in rows_of::of_each_user(w, VIEWS)? {
+        let whose = Whose::Person(user);
+        let on = members.get(&user);
+        apart(w, &["settings"], "person's saved views", || {
+            let [id] = ids.as_slice() else {
+                for &id in &ids {
+                    rows_of::remove_by_number(w, id)?;
+                }
+                wrote(d, w, whose, setting)?;
+                w.after_commit(|| {
+                    eprintln!("Sanguity: saved views kept twice for one person were removed.");
+                });
+                return Ok(());
+            };
+            let Some(have) = views_of(w, *id) else {
+                return Ok(());
+            };
+            let kept: Object = have
+                .iter()
+                .filter(|(uid, _)| match phone {
+                    true => removed != Some(uid.as_str()),
+                    false => on.is_some_and(|on| on.contains(uid.as_str())),
+                })
+                .map(|(uid, views)| (uid.clone(), views.clone()))
+                .collect();
+            if kept.len() == have.len() {
+                return Ok(());
+            }
+            if kept.is_empty() {
+                rows_of::remove_by_number(w, *id)?;
+            } else {
+                let text = written(&Value::Object(kept));
+                let set = rows_of::Set {
+                    key: setting.key,
+                    value: match setting.private {
+                        true => rows_of::Value::Sealed(&text),
+                        false => rows_of::Value::Plain(&text),
+                    },
+                    changed: c.seconds(),
+                    changed_by: Some(user.0),
+                };
+                rows_of::change_by_number(w, *id, &set)?;
+            }
+            wrote(d, w, whose, setting)
+        })?;
+    }
+    Ok(())
 }
 
 /// The values in force of what guards something, where the saved settings can't be read at all
@@ -1228,6 +1354,36 @@ pub fn new_people_default(
     Ok(done)
 }
 
+// ------------------------------------------------------------ for the documents
+
+/// The whole of a person's setting that is kept by profile; `Unreadable` where it can't be told
+pub(crate) fn whole_of(
+    d: &Desk,
+    r: &Read<'_>,
+    person: UserId,
+    key: &str,
+) -> Result<Object, ActionError> {
+    let saved = layer(d, r, Whose::Person(person))?;
+    if saved.hides(known(key)?) {
+        return Err(ActionError::Unreadable);
+    }
+    match saved.by_profile.get(key) {
+        Some(Value::Object(whole)) => Ok(whole.clone()),
+        Some(_) => Err(ActionError::Unreadable),
+        None => Ok(Object::new()),
+    }
+}
+
+/// [`put_in`] of nothing: the owner's row goes
+pub(crate) fn clear_in(
+    d: &Desk,
+    w: &Write<'_>,
+    whose: Whose,
+    key: &str,
+) -> Result<bool, ActionError> {
+    clear(d, w, whose, known(key)?)
+}
+
 // ------------------------------------------------------------ for a person's details
 
 /// The values of `keys` saved for the profile, each one's default where none is; `Unreadable` where one can't be told
@@ -1248,6 +1404,25 @@ pub(crate) fn of_profile(
             Ok(held_value(&saved, setting, &given))
         })
         .collect()
+}
+
+/// The values in force of `keys` for the person who asks, with no profile; None for one that can't be told
+pub(crate) fn of_person(
+    d: &Desk,
+    c: &Call<'_>,
+    r: &Read<'_>,
+    keys: &[&str],
+) -> Result<Vec<Option<Value>>, ActionError> {
+    let layers = layers(d, r, None, user(c))?;
+    let given = d.given();
+    keys.iter()
+        .map(|key| Ok(in_force(known(key)?, &layers, &given)))
+        .collect()
+}
+
+/// Whether `value` is a time zone's name, as the setting takes one
+pub(crate) fn is_zone(value: &Value) -> bool {
+    checks::time_zone(value).is_ok()
 }
 
 /// Saves a checked value of the profile's with its line, which `how` adds what was done to

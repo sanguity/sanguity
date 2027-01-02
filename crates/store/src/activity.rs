@@ -17,7 +17,7 @@ use rusqlite::{OptionalExtension, params, params_from_iter};
 use crate::error::StoreError;
 use crate::rows::install::job_queue::Unsound;
 use crate::rows::runs::contacts;
-use crate::rows::{ProfileId, UserId, activity as table};
+use crate::rows::{ProfileId, UserId, activity as table, past_damage};
 use crate::sealed::KeptAscii;
 use crate::tx::{Read, Write};
 
@@ -471,6 +471,29 @@ pub fn log(into: &Write<'_>, entry: &Entry<'_>) -> Result<Option<Pruned>, StoreE
     prune(into, entry.at, entry.keep_days).map(Some)
 }
 
+/// Whether [`once`] has its line already
+pub fn logged(
+    of: &Read<'_>,
+    session: &Session<'_>,
+    profile: ProfileId,
+    action: &Action,
+    key: Option<&str>,
+) -> Result<bool, StoreError> {
+    // the person as well as the session: a session's number can have been another's, given again
+    Ok(of.db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM activity WHERE session_id = ?1 AND actor_id IS ?2 AND profile_id = ?3
+             AND action = ?4 AND IFNULL(item, '') = ?5)",
+        params![
+            session.sid,
+            session.user.0,
+            profile.0,
+            action.as_str(),
+            key.unwrap_or_default()
+        ],
+        |row| row.get(0),
+    )?)
+}
+
 /// [`log`], unless the session's person has that line already. `detail` is asked only where the line is written
 pub fn once<E: From<StoreError>>(
     into: &Write<'_>,
@@ -481,23 +504,7 @@ pub fn once<E: From<StoreError>>(
     if once.demo {
         return Ok(None);
     }
-    // the person as well as the session: a session's number can have been another's, given again
-    let logged: bool = into
-        .db()?
-        .query_row(
-            "SELECT EXISTS(SELECT 1 FROM activity WHERE session_id = ?1 AND actor_id IS ?2 AND profile_id = ?3
-                 AND action = ?4 AND IFNULL(item, '') = ?5)",
-            params![
-                session.sid,
-                session.user.0,
-                once.profile.0,
-                once.action.as_str(),
-                once.key.unwrap_or_default()
-            ],
-            |row| row.get(0),
-        )
-        .map_err(StoreError::from)?;
-    if logged {
+    if logged(into, session, once.profile, once.action, once.key)? {
         return Ok(None);
     }
     let detail = detail()?;
@@ -537,7 +544,8 @@ fn kept_since(now: i64, days: u32) -> i64 {
     now.saturating_sub(i64::from(days).saturating_mul(DAY))
 }
 
-/// Removes the lines older than `days`, at most once a day
+/// Removes the lines older than `days`, at most once a day. An index that lacks one of them stops neither this nor what
+/// is logged with it
 pub fn prune(into: &Write<'_>, now: i64, days: Option<u32>) -> Result<Pruned, StoreError> {
     if now.saturating_sub(last_pruned(into)?) < DAY {
         return Ok(Pruned::NotDue);
@@ -545,8 +553,11 @@ pub fn prune(into: &Write<'_>, now: i64, days: Option<u32>) -> Result<Pruned, St
     let pruned = match days {
         Some(days) => {
             let before = kept_since(now, days);
-            into.db()?
-                .execute("DELETE FROM activity WHERE at < ?1", [before])?;
+            let damaged = |error: &StoreError| matches!(error, StoreError::Damaged);
+            past_damage(into, &["activity"], damaged, || {
+                let old = "DELETE FROM activity WHERE at < ?1";
+                Ok::<_, StoreError>(into.db()?.execute(old, [before])?)
+            })?;
             Pruned::Done
         }
         None => Pruned::DaysUnknown,

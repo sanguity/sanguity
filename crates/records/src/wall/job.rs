@@ -561,7 +561,7 @@ fn read_ask(v: &Value) -> Option<Ask> {
     a.hints = strings(of("hints")?)?;
     a.money_out = optional(of("money_out")?, |v| Some(MoneyOut::new(v.clone())))?;
     a.account_key = optional(of("account_key")?, string)?.map(AccountKey::new);
-    a.scan = optional(of("scan")?, Scan::rebuild)?;
+    a.scan = optional(of("scan")?, Scan::words)?;
     a.named = items(of("named")?)?
         .iter()
         .map(|v| {

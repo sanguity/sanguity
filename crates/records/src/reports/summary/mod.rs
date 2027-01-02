@@ -556,7 +556,7 @@ impl<'a> Read<'a> {
     }
 }
 
-fn today(viewer: &Viewer<'_>, ctx: &Ctx<'_>) -> Date {
+pub(crate) fn today(viewer: &Viewer<'_>, ctx: &Ctx<'_>) -> Date {
     viewer.zone.local(&ctx.now).map_or(ctx.today, |t| t.date)
 }
 
@@ -640,7 +640,7 @@ fn names_alone(list: Option<&Value>) -> bool {
 
 /// How many stored values were passed over on their way into the sections `wants` takes, beside those counted as a
 /// section is made
-fn passed_over(
+pub(crate) fn passed_over(
     read: Read<'_>,
     rows: &Rows,
     settings: &Settings,
@@ -662,8 +662,11 @@ fn passed_over(
         all += ranges::unreadable(settings) + usize::from(!key_labs);
     }
     let family = of.filter(|_| wants("family")).map_or(0, |p| p.family);
+    // visit prep counts its own items, by who may see each
+    let items = rows.unread.iter().filter(|u| u.0 == "visit_prep_items");
+    let items = items.fold(0_u64, |sum, u| sum.saturating_add(u.2));
     read.left
-        .saturating_add(rows.unread.total())
+        .saturating_add(rows.unread.total().saturating_sub(items))
         .saturating_add(counted(all))
         .saturating_add(family)
 }

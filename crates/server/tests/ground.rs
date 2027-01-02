@@ -127,10 +127,12 @@ fn app(test: &str) -> Made<App> {
     let settings = Arc::default();
     let log = Arc::default();
     let wake = Arc::default();
+    let names = Arc::default();
     let hears = Arc::new(Hears {
         settings: Arc::clone(&settings),
         log: Arc::clone(&log),
         wake: Arc::clone(&wake),
+        names: Arc::clone(&names),
     });
     let desk = Arc::new(Desk::new(Parts {
         store: Store::open(passed, keys, Options::server(1_794_744_000, Version::FIRST))?,
@@ -149,6 +151,7 @@ fn app(test: &str) -> Made<App> {
         ears: hears,
         outside: Vec::new(),
         receiver: None,
+        receiver_own: None,
         summary: None,
     }));
     let _rules: Arc<dyn Policy> = Arc::new(Rules {
@@ -167,6 +170,7 @@ fn app(test: &str) -> Made<App> {
         log,
         wake,
         once: Default::default(),
+        names,
         demo: Default::default(),
         sharing: Default::default(),
         links: Default::default(),

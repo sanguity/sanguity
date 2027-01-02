@@ -350,9 +350,6 @@ fn upload(id: &str) -> Result<(Files, DateTime), String> {
     Ok((Files::new(unpacked(out)?), now))
 }
 
-/// Lab report PDFs and scans have no reader yet
-const LATER: [&str; 2] = ["pdf-labs", "scan-labs"];
-
 /// A recorded value as the recording writes it: a decimal it marks comes back from reading as a member named so, which
 /// writing would mark again
 fn recorded_as(value: &Value) -> String {
@@ -374,9 +371,6 @@ fn whole(folder: &str, cases: usize) -> Result<(), String> {
         let ranked = scores(&files, &a, &mut budget()).map_err(|e| format!("{e:?}"))?;
         for Match { name, score } in ranked {
             let wanted = member(&layer, name);
-            if LATER.contains(&name) {
-                continue;
-            }
             if *member(wanted, "score") != Value::Float(score) {
                 differ.push(format!("{} {name}: score {score}", case.id));
             }

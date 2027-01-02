@@ -272,6 +272,12 @@ fn days(t: &str, when: Option<&When>) -> Vec<Rc<str>> {
     }
 }
 
+/// The days the result at a point `[time, number, ...]` is compared with others on
+pub fn days_of(point: &[Value]) -> Vec<Rc<str>> {
+    let held = Held::list(point);
+    days(&held.t, when(&held.t).as_ref())
+}
+
 // ---------------------------------------------------------------- the series
 
 /// What the rules read of a series
@@ -351,7 +357,7 @@ impl Read {
 
 /// What identifies result `n` of a series across re-imports: by the time it was imported with, so the same before and
 /// after its date is fixed. None for a series whose unit is no text.
-pub(crate) fn result_key(series: &Series, n: usize) -> Option<String> {
+pub fn result_key(series: &Series, n: usize) -> Option<String> {
     let point = points::at(series, n, Field::Numbers)?;
     points::key(series, &point).ok()
 }

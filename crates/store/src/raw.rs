@@ -215,3 +215,140 @@ pub fn change(store: &Store, changes: &[Change]) -> Result<(), StoreError> {
     )?;
     Ok(())
 }
+
+/// Runs `sql` in one write as it is: what damage or another program could leave
+pub fn run(store: &Store, sql: &str) -> Result<(), StoreError> {
+    store.write(
+        |_| Ok::<_, StoreError>(()),
+        |write| Ok::<_, StoreError>(write.db()?.execute_batch(sql)?),
+    )?;
+    Ok(())
+}
+
+/// Makes `index` of the schema `sql`, its entries left as they are
+fn declared(store: &Store, index: &str, sql: &str) -> Result<(), StoreError> {
+    store.write(
+        |_| Ok::<_, StoreError>(()),
+        |write| {
+            let db = write.db()?;
+            let version: i64 = db.query_row("PRAGMA schema_version", [], |row| row.get(0))?;
+            db.execute_batch("PRAGMA writable_schema = ON")?;
+            db.execute(
+                "UPDATE sqlite_schema SET sql = ?1 WHERE name = ?2",
+                [sql, index],
+            )?;
+            let version = version.checked_add(1).ok_or(StoreError::Full)?;
+            db.execute_batch(&format!(
+                "PRAGMA schema_version = {version}; PRAGMA writable_schema = RESET"
+            ))?;
+            Ok::<_, StoreError>(())
+        },
+    )?;
+    Ok(())
+}
+
+/// Runs `rows` while `index` is taken for one over no row, so that it lacks what they write once it is as it was.
+/// `Constraint` where it lacks nothing then
+pub fn lacking<E: From<StoreError>>(
+    store: &Store,
+    index: &str,
+    rows: impl FnOnce() -> Result<(), E>,
+) -> Result<(), E> {
+    let was: String = store.read(|read| {
+        Ok::<_, StoreError>(read.db.query_row(
+            "SELECT sql FROM sqlite_schema WHERE name = ?1",
+            [index],
+            |row| row.get(0),
+        )?)
+    })?;
+    declared(store, index, &format!("{was} WHERE 0"))?;
+    rows()?;
+    declared(store, index, &was)?;
+    let said: String = store.read(|read| {
+        Ok::<_, StoreError>(
+            read.db
+                .query_row("PRAGMA integrity_check", [], |row| row.get(0))?,
+        )
+    })?;
+    if said == "ok" {
+        return Err(StoreError::Constraint.into());
+    }
+    Ok(())
+}
+
+/// The statement that made `name` of the schema
+fn statement(store: &Store, name: &str) -> Result<String, StoreError> {
+    store.read(|read| {
+        Ok(read.db.query_row(
+            "SELECT sql FROM sqlite_schema WHERE name = ?1",
+            [name],
+            |row| row.get(0),
+        )?)
+    })
+}
+
+/// Gives each of the two indexes the other's pages
+fn swapped(store: &Store, one: &str, other: &str) -> Result<(), StoreError> {
+    store.write(
+        |_| Ok::<_, StoreError>(()),
+        |write| {
+            let db = write.db()?;
+            let version: i64 = db.query_row("PRAGMA schema_version", [], |row| row.get(0))?;
+            let page = |name: &str| {
+                db.query_row(
+                    "SELECT rootpage FROM sqlite_schema WHERE name = ?1",
+                    [name],
+                    |row| row.get::<_, i64>(0),
+                )
+            };
+            let (first, second) = (page(one)?, page(other)?);
+            db.execute_batch("PRAGMA writable_schema = ON")?;
+            for (name, root) in [(one, second), (other, first)] {
+                db.execute(
+                    "UPDATE sqlite_schema SET rootpage = ?1 WHERE name = ?2",
+                    params![root, name],
+                )?;
+            }
+            let version = version.checked_add(1).ok_or(StoreError::Full)?;
+            db.execute_batch(&format!(
+                "PRAGMA schema_version = {version}; PRAGMA writable_schema = RESET"
+            ))?;
+            Ok::<_, StoreError>(())
+        },
+    )?;
+    Ok(())
+}
+
+/// Runs `rows`, and then leaves `index` of `table` as it was before them: it lacks what they wrote and still names what
+/// they removed. `columns` are the index's, as a `CREATE INDEX` lists them. A key's own index can be named, which
+/// [`lacking`] can't
+pub fn as_it_was<E: From<StoreError>>(
+    store: &Store,
+    table: &str,
+    columns: &str,
+    index: &str,
+    rows: impl FnOnce() -> Result<(), E>,
+) -> Result<(), E> {
+    const SPARE: &str = "raw_spare";
+    run(
+        store,
+        &format!("CREATE INDEX {SPARE} ON {table}({columns})"),
+    )?;
+    let made = statement(store, SPARE)?;
+    declared(store, SPARE, &format!("{made} WHERE 0"))?;
+    rows()?;
+    swapped(store, index, SPARE)?;
+    run(store, &format!("DROP INDEX {SPARE}"))?;
+    Ok(())
+}
+
+/// Whether every index matches its table
+pub fn sound(store: &Store) -> Result<bool, StoreError> {
+    let said: String = store.read(|read| {
+        Ok::<_, StoreError>(
+            read.db
+                .query_row("PRAGMA integrity_check", [], |row| row.get(0))?,
+        )
+    })?;
+    Ok(said == "ok")
+}

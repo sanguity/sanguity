@@ -15,6 +15,7 @@ use crate::log::Log;
 use crate::routes::States;
 use crate::settings::Settings;
 use crate::signin::SignIn;
+use crate::table::guard::Names;
 use crate::table::once::Once;
 use crate::workers::Wake;
 use crate::{
@@ -44,6 +45,8 @@ pub struct App {
     pub log: Arc<Log>,
     pub wake: Arc<Wake>,
     pub once: Once,
+    /// The public addresses, as last read
+    pub names: Arc<Names>,
     pub demo: demo::State,
     pub sharing: sharing::Window,
     pub links: links::ShareThrottle,
@@ -66,10 +69,15 @@ pub struct Hears {
     pub settings: Arc<Settings>,
     pub log: Arc<Log>,
     pub wake: Arc<Wake>,
+    pub names: Arc<Names>,
 }
 
 impl Ears for Hears {
-    fn heard(&self, _what: Heard) {}
+    fn heard(&self, what: Heard) {
+        if matches!(what, Heard::SettingsChanged(_)) {
+            self.names.forget();
+        }
+    }
 
     fn imported(
         &self,

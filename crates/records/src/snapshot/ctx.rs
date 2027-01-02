@@ -287,4 +287,9 @@ pub trait Attached {
     fn list(&self, folder: Listing) -> Result<Vec<Box<str>>, FileError>;
     /// Whether the two are one file
     fn same(&self, a: &FileRef, b: &FileRef) -> bool;
+    /// How many plain bytes a file has, without reading it where that can be told; None where it can't be read
+    fn size(&self, file: &FileRef) -> Option<u64> {
+        let mut file = self.open(file).ok()?;
+        std::io::copy(&mut file, &mut std::io::sink()).ok()
+    }
 }

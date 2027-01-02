@@ -2,32 +2,35 @@
 
 use std::collections::HashSet;
 use std::fs::File;
-use std::io::{self, IoSlice, Read};
+use std::io::{self, IoSlice, Read, Write};
 use std::mem::MaybeUninit;
 use std::ops::ControlFlow;
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
-use std::os::unix::fs::FileExt;
 use std::os::unix::net::UnixStream;
 use std::os::unix::process::CommandExt;
 use std::panic::Location;
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use rustix::fs::{OFlags, fcntl_getfl};
+use rustix::event::{PollFd, PollFlags, Timespec, poll};
+use rustix::fs::{MemfdFlags, SealFlags, fcntl_add_seals, memfd_create};
 use rustix::io::Errno;
 use rustix::net::{SendAncillaryBuffer, SendAncillaryMessage, SendFlags, sendmsg};
 use rustix::process::{Pid, Signal, kill_process_group};
 use zeroize::Zeroizing;
 
 use super::answer::{checked, items_read};
-use super::frame::{BATCH, HEAD, Kind, MAX_KEY, parse_head};
+use super::frame::{
+    ANSWER, BATCH, HEAD, Kind, MAX_BODY, MAX_KEY, QUESTION, Way, asked_for, parse_head,
+};
 use super::job::{encode, encode_work};
 use super::{
     Answer, Job, Look, Looked, MAX_PICTURE, Message, Piece, Rewritten, Sent, Unpack, WallError,
     WallLimits, Work, WorkDone,
 };
-use crate::import::{IMPORTERS, Limits};
+use crate::import::{IMPORTERS, Limits, Open, OpenError};
 use crate::read::photo::Removed;
 use crate::read::picture;
 use crate::read::zip::{RATIO_FROM, clean_path};
@@ -45,6 +48,11 @@ const MAX_WAVES: usize = 100_000;
 const MAX_PLACE: usize = 80;
 /// Bytes of a refusal's words, at most
 const MAX_SAID: usize = 4 << 20;
+/// Copies handed over, at most: as many as one message carries, so that an upload of many files isn't many descriptors
+const MAX_COPIES: usize = BATCH;
+
+/// A file as it is given to the parent
+type Given = Arc<dyn Open + Send + Sync>;
 
 #[track_caller]
 fn crashed() -> WallError {
@@ -113,24 +121,253 @@ fn put(
     Ok(true)
 }
 
-fn give(to: &UnixStream, text: &[u8], files: &[File], until: Instant) -> Result<(), WallError> {
+fn give(
+    to: &UnixStream,
+    text: &[u8],
+    ways: &[Way],
+    fds: &[BorrowedFd],
+    until: Instant,
+) -> Result<(), WallError> {
     let length = u32::try_from(text.len()).map_err(|_| WallError::Refused)?;
-    if !put(to, &length.to_be_bytes(), &[], until)? || !put(to, text, &[], until)? {
-        return Ok(());
+    let ways: Vec<u8> = ways.iter().flat_map(|way| way.bytes()).collect();
+    for bytes in [&length.to_be_bytes()[..], text, &ways] {
+        if !put(to, bytes, &[], until)? {
+            return Ok(());
+        }
     }
-    for batch in files.chunks(BATCH) {
-        let fds: Vec<BorrowedFd> = batch.iter().map(AsFd::as_fd).collect();
-        if !put(to, &[0], &fds, until)? {
+    for batch in fds.chunks(BATCH) {
+        if !put(to, &[0], batch, until)? {
             break;
         }
     }
     Ok(())
 }
 
-/// Fills `into`; a reader that ends before that, or fails to be read, is refused. `watch` is asked before each read,
-/// and no read waits longer than [`TICK`].
+/// Asked between two things that take a while: whether the job goes on
+type Watch<'w> = dyn FnMut() -> Result<(), WallError> + 'w;
+
+/// Bytes of `file` from `at` into all of `into`, however many reads that takes, with `watch` asked and the time looked at before each. A
+/// read that gives none before `into` is full is one of a file that can't be read.
+fn fill(
+    file: &dyn Open,
+    at: u64,
+    into: &mut [u8],
+    until: Instant,
+    watch: &mut Watch,
+) -> Result<Result<(), OpenError>, WallError> {
+    let mut have = 0;
+    while let Some(rest) = into.get_mut(have..).filter(|rest| !rest.is_empty()) {
+        watch()?;
+        left(until)?;
+        let here = at.saturating_add(u64::try_from(have).unwrap_or(u64::MAX));
+        match file.read_at(here, rest) {
+            Ok(n) if (1..=rest.len()).contains(&n) => have += n,
+            Ok(_) => return Ok(Err(OpenError::Unreadable)),
+            Err(why) => return Ok(Err(why)),
+        }
+    }
+    Ok(Ok(()))
+}
+
+/// An empty file in memory from `make`, which can be sealed and, where the system knows how, never run; none where
+/// the system makes none
+fn memory_file(mut make: impl FnMut(MemfdFlags) -> rustix::io::Result<OwnedFd>) -> Option<OwnedFd> {
+    let plain = MemfdFlags::CLOEXEC | MemfdFlags::ALLOW_SEALING;
+    match make(plain | MemfdFlags::NOEXEC_SEAL) {
+        // a system that doesn't know the flag
+        Err(Errno::INVAL) => make(plain),
+        made => made,
+    }
+    .ok()
+}
+
+/// A copy of `file`'s `size` bytes in memory that nothing can change any more; none where they can't all be read or no
+/// such copy can be made
+fn copy(
+    file: &dyn Open,
+    size: u64,
+    until: Instant,
+    watch: &mut Watch,
+) -> Result<Option<File>, WallError> {
+    let Some(made) = memory_file(|flags| memfd_create("upload", flags)) else {
+        return Ok(None);
+    };
+    let mut out = File::from(made);
+    let mut piece = Zeroizing::new(vec![0; MAX_BODY]);
+    let mut at = 0;
+    while at < size {
+        let most = usize::try_from(size - at).map_or(MAX_BODY, |rest| rest.min(MAX_BODY));
+        let part = piece.get_mut(..most).unwrap_or_default();
+        if fill(file, at, part, until, watch)?.is_err() {
+            return Ok(None);
+        }
+        if out.write_all(part).is_err() {
+            return Ok(None);
+        }
+        at = at.saturating_add(u64::try_from(part.len()).map_err(|_| crashed())?);
+    }
+    let all = SealFlags::WRITE | SealFlags::GROW | SealFlags::SHRINK | SealFlags::SEAL;
+    Ok(fcntl_add_seals(&out, all).is_ok().then_some(out))
+}
+
+/// How each file comes to the child, and the copies made of the small ones
+fn hand_over(
+    files: &[Given],
+    limits: &WallLimits,
+    until: Instant,
+    watch: &mut dyn FnMut() -> Result<(), WallError>,
+) -> Result<(Vec<Way>, Vec<File>), WallError> {
+    let mut ways = Vec::with_capacity(files.len());
+    let mut copies = Vec::new();
+    let mut copied = 0_u64;
+    for file in files {
+        watch()?;
+        left(until)?;
+        let size = file.size();
+        let fits = size.ok().filter(|&size| {
+            size <= limits.copy_file
+                && size <= limits.copy_all.saturating_sub(copied)
+                && copies.len() < MAX_COPIES
+        });
+        let made = match fits {
+            Some(size) => copy(file.as_ref(), size, until, watch)?.inspect(|_| copied += size),
+            None => None,
+        };
+        ways.push(match made {
+            Some(copy) => {
+                copies.push(copy);
+                Way::Copied
+            }
+            None => Way::Parts(size),
+        });
+    }
+    Ok((ways, copies))
+}
+
+/// The parts of the files that aren't copies, as the child asks for them
+struct Parts<'a> {
+    to: UnixStream,
+    files: &'a [Given],
+    ways: Vec<Way>,
+    question: [u8; QUESTION],
+    had: usize,
+    /// The answer on its way, and how much of it is sent
+    answer: Zeroizing<Vec<u8>>,
+    sent: usize,
+    /// When the job must have ended
+    until: Instant,
+    /// Until the child closes its end
+    open: bool,
+}
+
+impl Parts<'_> {
+    /// What the socket is waited on for: room for the answer, or the next question
+    fn wants(&self) -> PollFlags {
+        if self.sent < self.answer.len() {
+            PollFlags::OUT
+        } else {
+            PollFlags::IN
+        }
+    }
+
+    /// Sends what it can of the answer, or takes what has come of the next question, without waiting for either
+    fn step(&mut self, watch: &mut Watch) -> Result<(), WallError> {
+        let sending = self.sent < self.answer.len();
+        let done = if sending {
+            (&self.to).write(self.answer.get(self.sent..).unwrap_or_default())
+        } else {
+            (&self.to).read(self.question.get_mut(self.had..).unwrap_or_default())
+        };
+        match done {
+            Ok(0) => self.open = false,
+            Ok(n) if sending => self.sent += n,
+            Ok(n) => {
+                self.had += n;
+                if self.had == QUESTION {
+                    self.had = 0;
+                    self.answer(watch)?;
+                }
+            }
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
+                ) => {}
+            Err(_) => self.open = false,
+        }
+        Ok(())
+    }
+
+    /// Reads the part the question asks for; a question for what this job doesn't have is refused
+    fn answer(&mut self, watch: &mut Watch) -> Result<(), WallError> {
+        let (number, at, length) = asked_for(self.question);
+        let number = usize::try_from(number).map_err(|_| WallError::Refused)?;
+        let (Some(&Way::Parts(Ok(size))), Some(file)) =
+            (self.ways.get(number), self.files.get(number))
+        else {
+            return Err(WallError::Refused);
+        };
+        let end = at.checked_add(length.into());
+        let length = usize::try_from(length).map_err(|_| WallError::Refused)?;
+        if !(1..=MAX_BODY).contains(&length) || end.is_none_or(|end| end > size) {
+            return Err(WallError::Refused);
+        }
+        self.answer.clear();
+        self.answer.resize(ANSWER + length, 0);
+        let read = fill(
+            file.as_ref(),
+            at,
+            self.answer.get_mut(ANSWER..).unwrap_or_default(),
+            self.until,
+            watch,
+        )?;
+        let (said, length) = match read {
+            Ok(()) => (0, length),
+            Err(_) => (1, 0),
+        };
+        self.answer.truncate(ANSWER + length);
+        let length = u32::try_from(length).map_err(|_| WallError::Refused)?;
+        let head = std::iter::once(said).chain(length.to_be_bytes());
+        self.answer.iter_mut().zip(head).for_each(|(to, b)| *to = b);
+        self.sent = 0;
+        Ok(())
+    }
+}
+
+/// Waits `most` for the child, and does what it can about a part it asked for. Whether `from` has something to be read.
+fn wait(
+    from: &UnixStream,
+    parts: Option<&mut Parts>,
+    most: Duration,
+    watch: &mut Watch,
+) -> Result<bool, WallError> {
+    let most = Timespec::try_from(most).map_err(|_| crashed())?;
+    let mut parts = parts.filter(|parts| parts.open);
+    let mut on = vec![PollFd::new(from, PollFlags::IN)];
+    if let Some(parts) = &parts {
+        on.push(PollFd::new(&parts.to, parts.wants()));
+    }
+    match poll(&mut on, Some(&most)) {
+        Ok(_) => {}
+        Err(Errno::INTR) => return Ok(false),
+        Err(_) => return Err(crashed()),
+    }
+    let mut ready = on.iter().map(|on| !on.revents().is_empty());
+    let (said, asked) = (ready.next(), ready.next());
+    drop(on);
+    if asked == Some(true)
+        && let Some(parts) = parts.as_mut()
+    {
+        parts.step(watch)?;
+    }
+    Ok(said == Some(true))
+}
+
+/// Fills `into`; a reader that ends before that, or fails to be read, is refused. The parts it asks for meanwhile are
+/// given to it. `watch` is asked before each wait, none is longer than [`TICK`], and the time is looked at before each.
 fn take(
     mut from: &UnixStream,
+    parts: &mut Option<Parts>,
     into: &mut [u8],
     until: Instant,
     watch: &mut dyn FnMut() -> Result<(), WallError>,
@@ -138,17 +375,13 @@ fn take(
     let mut got = 0;
     while got < into.len() {
         watch()?;
-        from.set_read_timeout(Some(left(until)?.min(TICK)))
-            .map_err(|_| crashed())?;
+        if !wait(from, parts.as_mut(), left(until)?.min(TICK), watch)? {
+            continue;
+        }
         match from.read(into.get_mut(got..).unwrap_or_default()) {
             Ok(0) => return Err(WallError::Refused),
             Ok(n) => got += n,
             Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
-            Err(e)
-                if matches!(
-                    e.kind(),
-                    io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
-                ) => {}
             Err(_) => return Err(WallError::Refused),
         }
     }
@@ -234,6 +467,7 @@ impl Waves {
 /// What the reader says, a frame at a time, each only where it may come and no longer than it may be
 fn hear(
     from: &UnixStream,
+    mut parts: Option<Parts>,
     job: &Job,
     limits: &WallLimits,
     start: Instant,
@@ -247,13 +481,13 @@ fn hear(
     loop {
         let by = if up { until } else { start };
         let mut head = [0; HEAD];
-        take(from, &mut head, by, &mut || Ok(()))?;
+        take(from, &mut parts, &mut head, by, &mut || Ok(()))?;
         let (kind, length) = parse_head(head).ok_or(WallError::Refused)?;
         if kind == Kind::Text && length > limits.answer_bytes.saturating_sub(text.len()) {
             return Err(WallError::Refused);
         }
         let mut body = vec![0; length];
-        take(from, &mut body, by, &mut || Ok(()))?;
+        take(from, &mut parts, &mut body, by, &mut || Ok(()))?;
         let quiet = waves.arriving.is_none();
         let ends = quiet && body.is_empty() && !text.is_empty();
         match kind {
@@ -290,20 +524,16 @@ fn hear(
     }
 }
 
-/// A file on disk, open for reading and nothing else
-fn read_only(file: &File) -> bool {
-    file.metadata().is_ok_and(|found| found.is_file())
-        && fcntl_getfl(file).is_ok_and(|flags| flags & OFlags::RWMODE == OFlags::RDONLY)
+/// When a job begun now must have ended
+fn deadline(limits: &WallLimits) -> Result<Instant, WallError> {
+    Instant::now().checked_add(limits.time).ok_or_else(crashed)
 }
 
-/// When a reader started now must have ended, and when it must be up
-fn deadlines(limits: &WallLimits) -> Result<(Instant, Instant), WallError> {
-    let now = Instant::now();
-    let until = now.checked_add(limits.time).ok_or_else(crashed)?;
-    let start = now
+/// When a reader started now must be up
+fn up_by(limits: &WallLimits, until: Instant) -> Instant {
+    Instant::now()
         .checked_add(limits.start)
-        .map_or(until, |s| s.min(until));
-    Ok((until, start))
+        .map_or(until, |start| start.min(until))
 }
 
 /// A child process of `exe`, started as `exe read`, and the socket to it
@@ -324,24 +554,88 @@ fn spawn(exe: &Path) -> Result<(UnixStream, Reader), WallError> {
     Ok((ours, Reader(child)))
 }
 
-/// The job read by a child process of `exe`, started as `exe read`. `files` are the upload's, open for reading only, in
-/// the order of the job's names. `on` is told what the child says while it reads: what it has told is to be dropped
-/// where no answer comes. The child ends with the thread that calls this.
+/// A child that has its job, and what the parent does for it while it works
+struct Started<'a> {
+    socket: UnixStream,
+    parts: Option<Parts<'a>>,
+    up_by: Instant,
+    _reader: Reader,
+}
+
+/// Starts a child and hands it the job's text and the files, each as `ways` says it comes
+fn start<'a>(
+    exe: &Path,
+    text: &[u8],
+    files: &'a [Given],
+    (ways, copies): (Vec<Way>, Vec<File>),
+    limits: &WallLimits,
+    until: Instant,
+) -> Result<Started<'a>, WallError> {
+    let in_parts = ways.iter().any(|way| matches!(way, Way::Parts(_)));
+    let asking = match in_parts {
+        true => {
+            let (ours, theirs) = UnixStream::pair().map_err(|_| crashed())?;
+            ours.set_nonblocking(true).map_err(|_| crashed())?;
+            Some((ours, theirs))
+        }
+        false => None,
+    };
+    let up_by = up_by(limits, until);
+    let (socket, reader) = spawn(exe)?;
+    let mut fds: Vec<BorrowedFd> = copies.iter().map(AsFd::as_fd).collect();
+    fds.extend(asking.iter().map(|(_, theirs)| theirs.as_fd()));
+    give(&socket, text, &ways, &fds, up_by)?;
+    // the child's end is closed here, so that its closing is seen
+    let parts = asking.map(|(to, _)| Parts {
+        to,
+        files,
+        ways,
+        question: [0; QUESTION],
+        had: 0,
+        answer: Zeroizing::new(Vec::with_capacity(ANSWER + MAX_BODY)),
+        sent: 0,
+        until,
+        open: true,
+    });
+    Ok(Started {
+        socket,
+        parts,
+        up_by,
+        _reader: reader,
+    })
+}
+
+/// The job read by a child process of `exe`, started as `exe read`. `files` are the upload's, in the order of the job's
+/// names: a small one the child is handed as a sealed copy in memory, and of any other it asks for a part at a time,
+/// which is read here as it is asked for. `on` is told what the child says while it reads: what it has told is to be
+/// dropped where no answer comes. The child ends with the thread that calls this. Whoever made a file's [`Open`] asks it
+/// afterwards whether it found a part damaged, before the answer is taken: a file handed over as a copy is read whole, so
+/// any damaged part of it is found, and of one asked for in parts only what is asked for is read.
+///
+/// The server makes itself non-dumpable before its first job.
 pub fn run(
     exe: &Path,
     job: &Job,
-    files: &[File],
+    files: &[Arc<dyn Open + Send + Sync>],
     limits: &WallLimits,
     on: &mut dyn FnMut(Message),
 ) -> Result<Answer, WallError> {
-    if files.len() != job.names.len() || !files.iter().all(read_only) {
+    if files.len() != job.names.len() {
         return Err(crashed());
     }
-    let (until, start) = deadlines(limits)?;
-    let (ours, _reader) = spawn(exe)?;
+    let until = deadline(limits)?;
+    let handed = hand_over(files, limits, until, &mut || Ok(()))?;
     let text = Zeroizing::new(encode(job, limits));
-    give(&ours, &text, files, start)?;
-    hear(&ours, job, limits, start, until, on)
+    let child = start(exe, &text, files, handed, limits, until)?;
+    hear(
+        &child.socket,
+        child.parts,
+        job,
+        limits,
+        child.up_by,
+        until,
+        on,
+    )
 }
 
 /// The files a child says it unpacks, counted by the parent itself against what it asked for
@@ -462,7 +756,14 @@ impl Taking<'_> {
     }
 
     /// The job's result, from the text that ends it
-    fn done(self, text: &[u8], file: &File, size: u64, limits: &WallLimits) -> Option<WorkDone> {
+    fn done(
+        self,
+        text: &[u8],
+        file: &dyn Open,
+        size: u64,
+        limits: &WallLimits,
+        until: Instant,
+    ) -> Option<WorkDone> {
         match self {
             Taking::Files(tally) => (count(text)? == tally.files).then_some(WorkDone::Unpacked),
             Taking::Copy(copied) => {
@@ -474,7 +775,9 @@ impl Taking<'_> {
             }
             Taking::Picture(out) => {
                 let mut head = [0; 32];
-                let had = file.read_at(&mut head, 0).ok()?; // weakened: a file that can't be read has no kind
+                let had = usize::try_from(size).map_or(head.len(), |size| size.min(head.len()));
+                let read = fill(file, 0, head.get_mut(..had)?, until, &mut || Ok(()));
+                matches!(read, Ok(Ok(()))).then_some(())?;
                 let kind = photo_kind(head.get(..had)?)?;
                 let (length, removed) = picture_said(text)?;
                 let fits =
@@ -511,10 +814,22 @@ fn tell(on: &mut dyn FnMut(Sent) -> ControlFlow<()>, sent: Sent) -> Result<(), W
     }
 }
 
-/// `work` done on the one file of `files`, open for reading only, by a child process of `exe`. `on` is given what the
-/// work makes, and is called at least every tenth of a second while the child works; where it says to stop, the child is
-/// ended. What `on` was given is to be dropped where no [`WorkDone`] comes. The time `on` takes counts toward
-/// `limits.time`; [`WallLimits::unpacking`] gives what unpacking may take.
+/// Asks the caller whether the job goes on, where it wasn't asked for a while
+fn waiting(
+    on: &mut dyn FnMut(Sent) -> ControlFlow<()>,
+    told: &mut Instant,
+) -> Result<(), WallError> {
+    if told.elapsed() < TICK {
+        return Ok(());
+    }
+    *told = Instant::now();
+    tell(on, Sent::Waiting)
+}
+
+/// `work` done on the one file of `files`, handed over as [`run`] does, by a child process of `exe`. `on` is given what
+/// the work makes, and is called at least every tenth of a second while the child works; where it says to stop, the child
+/// is ended. What `on` was given is to be dropped where no [`WorkDone`] comes. The time `on` takes and the time it takes
+/// to read the file's parts count toward `limits.time`; [`WallLimits::unpacking`] gives what unpacking may take.
 ///
 /// What the caller has to see to:
 ///
@@ -524,20 +839,21 @@ fn tell(on: &mut dyn FnMut(Sent) -> ControlFlow<()>, sent: Sent) -> Result<(), W
 /// - [`Rewritten`] with none dropped means that the file is kept as it was.
 /// - [`WallError::Stopped`] is also what comes back when `on` says to stop for the caller's own reason, such as a full
 ///   disk: the caller keeps its own error to tell.
+/// - A read of a part that never returns is not interrupted: the time is looked at before and after it.
 pub fn run_job(
     exe: &Path,
     work: &Work,
-    files: &[File],
+    files: &[Arc<dyn Open + Send + Sync>],
     limits: &WallLimits,
     on: &mut dyn FnMut(Sent) -> ControlFlow<()>,
 ) -> Result<WorkDone, WallError> {
     let [file] = files else {
         return Err(crashed());
     };
-    if !read_only(file) || matches!(work, Work::Look(Look::Pages)) {
+    if matches!(work, Work::Look(Look::Pages)) {
         return Err(crashed());
     }
-    let size = file.metadata().map_err(|_| crashed())?.len();
+    let size = file.size().map_err(|_| crashed())?;
     if matches!(work, Work::Look(Look::Picture)) && size > MAX_PICTURE {
         return Err(WallError::Refused);
     }
@@ -555,30 +871,25 @@ pub fn run_job(
         Work::Look(_) => Taking::Picture(Vec::new()),
         Work::OnlyMe => Taking::Items,
     };
-    let (until, start) = deadlines(limits)?;
-    let (ours, _reader) = spawn(exe)?;
-    give(&ours, &encode_work(work, limits), files, start)?;
+    let until = deadline(limits)?;
+    let mut told = Instant::now();
+    let handed = hand_over(files, limits, until, &mut || waiting(on, &mut told))?;
+    let text = encode_work(work, limits);
+    let mut child = start(exe, &text, files, handed, limits, until)?;
     let most = text_most(work, size, limits);
     let mut up = false;
     let mut text = Vec::new();
-    let mut told = Instant::now();
     loop {
-        let by = if up { until } else { start };
-        let mut watch = || {
-            if told.elapsed() < TICK {
-                return Ok(());
-            }
-            told = Instant::now();
-            tell(on, Sent::Waiting)
-        };
+        let by = if up { until } else { child.up_by };
+        let mut watch = || waiting(on, &mut told);
         let mut head = [0; HEAD];
-        take(&ours, &mut head, by, &mut watch)?;
+        take(&child.socket, &mut child.parts, &mut head, by, &mut watch)?;
         let (kind, length) = parse_head(head).ok_or(WallError::Refused)?;
         if kind == Kind::Text && length > most.saturating_sub(text.len()) {
             return Err(WallError::Refused);
         }
         let mut body = vec![0; length];
-        take(&ours, &mut body, by, &mut watch)?;
+        take(&child.socket, &mut child.parts, &mut body, by, &mut watch)?;
         match kind {
             Kind::Crashed => return Err(WallError::Crashed { at: place(&body) }),
             Kind::Over => return Err(WallError::Refused),
@@ -598,7 +909,7 @@ pub fn run_job(
             Kind::Text if up && !body.is_empty() => text.append(&mut body),
             Kind::Answer if up && body.is_empty() && !text.is_empty() => {
                 return taking
-                    .done(&text, file, size, limits)
+                    .done(&text, file.as_ref(), size, limits, until)
                     .ok_or(WallError::Refused);
             }
             Kind::Refused | Kind::TooBig
@@ -614,3 +925,7 @@ pub fn run_job(
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/wall_copy.rs"]
+mod tests;

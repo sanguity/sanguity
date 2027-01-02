@@ -44,7 +44,7 @@ const UNOPENED: [(&str, &str); 5] = [
 /// An account's columns that are given: nothing of how it signs in
 const ACCOUNT: &str = "id, username, is_admin, disabled, created";
 
-const MEMBERS: &str = "(SELECT user_id FROM memberships WHERE profile_id = ?1)";
+const MEMBERS: &str = "(SELECT user_id FROM memberships NOT INDEXED WHERE profile_id = ?1)";
 
 /// What picks the profile `?1`'s rows of a table that isn't picked by a column of its own, or not by that alone
 fn picked(table: &str) -> Option<String> {

@@ -35,6 +35,8 @@ fn settings_that_can_t_be_read_at_all_are_the_last_read_or_the_strictest() -> Ma
     let read = install_in_force(&d);
     assert!(!read.unreadable);
     assert_eq!(unread(), read);
+    // the ones last read are said to be older
+    assert!(unread().older && !read.older && !first.older);
     // with saved values left out, the values are the defaults and the rest is said as before
     let off = Some(Value::Bool(false));
     d.set_given(Given {

@@ -320,6 +320,8 @@ pub mod connect_pending {
 /// together, and a row that names both a profile and an account is none of theirs, as 0.4.2's scopes have it
 /// (`settings._where`). The values are text: who defines a setting reads it, and says who may change it
 pub mod settings {
+    use std::collections::BTreeMap;
+
     use rusqlite::params;
 
     pub use crate::rows::held::settings::Row;
@@ -477,6 +479,40 @@ pub mod settings {
         keyed(of, Owner::User(user))
     }
 
+    /// The numbers of each account's rows of `key`, read from the table itself in one pass, so that none that an index
+    /// lacks is passed over
+    pub fn of_each_user(
+        of: &Read<'_>,
+        key: &str,
+    ) -> Result<BTreeMap<UserId, Vec<i64>>, StoreError> {
+        let mut statement = of.db.prepare(
+            "SELECT user_id, id FROM settings NOT INDEXED
+                 WHERE key = ?1 AND profile_id IS NULL AND typeof(user_id) = 'integer' ORDER BY user_id, id",
+        )?;
+        let found = statement.query_map([key], |row| Ok((UserId(row.get(0)?), row.get(1)?)))?;
+        let mut all: BTreeMap<UserId, Vec<i64>> = BTreeMap::new();
+        for row in found {
+            let (user, id) = row?;
+            all.entry(user).or_default().push(id);
+        }
+        Ok(all)
+    }
+
+    /// An account's row by its number, as [`of_each_user`] gives it
+    pub fn by_number(of: &Read<'_>, id: i64) -> Result<Option<Row>, StoreError> {
+        table::get(of, None, id)
+    }
+
+    /// Writes `set` over the account's row of that number, as [`set_user`] would
+    pub fn change_by_number(into: &Write<'_>, id: i64, set: &Set<'_>) -> Result<(), StoreError> {
+        rewrite(into, None, id, set)
+    }
+
+    /// Removes the account's row of that number, and says whether there was one
+    pub fn remove_by_number(from: &Write<'_>, id: i64) -> Result<bool, StoreError> {
+        table::delete(from, None, id)
+    }
+
     fn clear_unnamed(from: &Write<'_>, owner: Owner) -> Result<usize, StoreError> {
         let mut cleared = 0;
         for (id, key) in keys(from, owner)? {
@@ -505,34 +541,50 @@ pub mod settings {
         clear_unnamed(from, Owner::User(user))
     }
 
+    /// What goes in `value` and what in `sealed`
+    fn columns(value: Value<'_>) -> (Option<&str>, Option<String>) {
+        match value {
+            Value::Plain(text) => (Some(text), None),
+            Value::Sealed(text) => (None, Some(text.to_owned())),
+        }
+    }
+
+    /// Writes `set`'s value over the row of that number. A row that is sealed is not saved again in the clear
+    fn rewrite(
+        into: &Write<'_>,
+        profile: Option<ProfileId>,
+        id: i64,
+        set: &Set<'_>,
+    ) -> Result<(), StoreError> {
+        let (plain, sealed) = columns(set.value);
+        let kept_sealed: bool = into.db()?.query_row(
+            "SELECT sealed IS NOT NULL FROM settings NOT INDEXED WHERE id = ?1",
+            [id],
+            |row| row.get(0),
+        )?;
+        if plain.is_some() && kept_sealed {
+            return Err(StoreError::Constraint);
+        }
+        let changes = [
+            table::Change::Value(plain),
+            table::Change::Sealed(sealed.as_ref()),
+            table::Change::Changed(set.changed),
+            table::Change::ChangedBy(set.changed_by),
+        ];
+        table::update(into, profile, id, &changes)?;
+        Ok(())
+    }
+
     /// Writes the owner's row of that key, or makes it. An update first, and never an upsert: the index of `settings`
     /// takes a profile numbered 0 for the install
     ///
     /// A row that is sealed is not saved again in the clear (`Constraint`): what was health information once is taken to
     /// be so still
     fn set(into: &Write<'_>, owner: Owner, set: &Set<'_>) -> Result<(), StoreError> {
-        let (plain, sealed) = match set.value {
-            Value::Plain(text) => (Some(text), None),
-            Value::Sealed(text) => (None, Some(text.to_owned())),
-        };
         if let Some(&id) = numbers(into, owner, Some(set.key))?.first() {
-            let kept_sealed: bool = into.db()?.query_row(
-                "SELECT sealed IS NOT NULL FROM settings NOT INDEXED WHERE id = ?1",
-                [id],
-                |row| row.get(0),
-            )?;
-            if plain.is_some() && kept_sealed {
-                return Err(StoreError::Constraint);
-            }
-            let changes = [
-                table::Change::Value(plain),
-                table::Change::Sealed(sealed.as_ref()),
-                table::Change::Changed(set.changed),
-                table::Change::ChangedBy(set.changed_by),
-            ];
-            table::update(into, owner.profile(), id, &changes)?;
-            return Ok(());
+            return rewrite(into, owner.profile(), id, set);
         }
+        let (plain, sealed) = columns(set.value);
         let new = table::New {
             id: None,
             user_id: owner.user(),

@@ -789,7 +789,7 @@ python3 -I -B tools/recorder/pages.py unpack --out DIR [--packs DIR] [--fixtures
 | `tests` | each different PDF the tests of `TESTS` hand to a reader or make, whole or damaged; one past 256 KB by size and SHA-256 alone |
 | `variants` | 40 variants of the Quest and Labcorp reports, made by `generate.py` with seeded rows |
 | `prints` | 20 reports printed by Chromium (embedded subset fonts), seeded; dates, producer and creator written over |
-| `features` | nine written by `features.py`: the text operators and fonts the layout depends on; a cross-reference stream, object stream and predictor; LZW, ASCII85, ASCIIHex, RunLength and an incremental update; a page for each kind of picture; and each encryption with an empty user's password |
+| `features` | ten written by `features.py`: the text operators and fonts the layout depends on, fonts whose parts are given by reference among them; reports in a fixed-pitch grid; a cross-reference stream, object stream and predictor; LZW, ASCII85, ASCIIHex, RunLength and an incremental update; a page for each kind of picture; and each encryption with an empty user's password |
 
 **Capture again only when a set has to change.** The server's rendered cards and summaries hold the day they were made
 and `prints` are made by the machine's Chromium, so a new capture rewrites much of the packs for no change in what is

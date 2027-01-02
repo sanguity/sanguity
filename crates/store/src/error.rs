@@ -49,6 +49,8 @@ pub enum Refusal {
     NoPepper,
     /// The folder can't be written to
     CannotWrite,
+    /// A phone receiver's database from before encryption, with changes beside it in a `-wal`: 0.4.2 takes them in
+    PlainReceiver,
 }
 
 /// The first table, or column of one, that a database lacks

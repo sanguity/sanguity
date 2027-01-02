@@ -16,7 +16,7 @@ use crate::meds::schedule::{Course, Line, begins, ends, off, real, said};
 use crate::snapshot::records::Map;
 
 /// Minutes either side of a scheduled time in which a dose with no time of the schedule is that one
-const WINDOW: i64 = 120;
+pub const WINDOW: i64 = 120;
 /// Such a dose is the time to come rather than the one come within this many minutes
 const SOON: i64 = 30;
 

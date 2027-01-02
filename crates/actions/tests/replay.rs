@@ -16,7 +16,7 @@ use common::Made;
 use common::acts::imports;
 use common::desk::scratch;
 use common::helper::Refusing;
-use common::replay::{Answer, Area, At, Reply, carried, replay};
+use common::replay::{Answer, Area, At, Reply, carried, names_revision, replay};
 
 /// The random values this run draws where the recording drew thirty-two `a`, `d` and `e`: a file's name in its upload,
 /// its name on disk, and a version that only an answer holds
@@ -771,4 +771,18 @@ fn the_uploads_recording_is_replayed() -> Made<()> {
     )?;
     assert!(ran.carried > 0, "{ran:?}");
     Ok(())
+}
+
+#[test]
+fn an_answer_s_revision_is_the_database_s() {
+    let recorded = "5.1794600000";
+    let named = |header| names_revision(header, recorded, 3, 1_794_700_000);
+    assert!(named(Some("3.1794700000")));
+    for header in ["", "3", "4.1794700000", "3.1794700001", "3.1794700000.1"] {
+        assert!(!named(Some(header)), "{header}");
+    }
+    assert!(!named(None));
+    // a recording made by hand may name the revision alone
+    assert!(names_revision(Some("0"), "0", 0, 1_794_700_000));
+    assert!(!names_revision(Some("1"), "0", 0, 1_794_700_000));
 }

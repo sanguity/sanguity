@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""What the server answers over HTTP: the requests of scenes/<name>.json and their whole answers; scenes/README.md
-states the scenes and what is written.
+"""What the server answers over HTTP: the requests of scenes/<name>.json and their whole answers, and for a scene with
+others to answer (fakes.py) what each of them received; a receiver's scene is receiving.py's. scenes/README.md states
+the scenes and what is written.
 
   python3 -I -B tools/recorder/over_http.py --code ROOT --fixtures DIR --out DIR [--scenes DIR] [--scene GLOB]
       [--installs DIR] [--time-limit SECONDS] [--any-versions]
@@ -10,16 +11,17 @@ Each scene runs in a process of its own with a new data folder; each step of a s
 on the install as made. --installs writes, into a new or empty folder, what another server needs to answer the same
 requests. --differences names each answer of two recordings that isn't the same, by its route and who asked. Exit 0:
 everything was recorded (or no difference); 1: something failed (or there are differences); 2: nothing recorded."""
-import argparse, base64, contextlib, copy, ctypes, fnmatch, hashlib, json, os, pickle, platform, re, shutil, signal
-import sqlite3, subprocess, sys, tempfile, urllib.parse
+import argparse, base64, contextlib, copy, ctypes, fnmatch, hashlib, importlib, json, os, pickle, platform, re, shutil
+import signal, sqlite3, subprocess, sys, tarfile, tempfile, urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [p for p in (HERE, os.path.dirname(HERE)) if p not in sys.path]
-import acts, canon, made, record, shapes, still   # noqa: E402
+import acts, canon, fakes, made, receiving, record, shapes, still   # noqa: E402
 
 SCENES = os.path.join(HERE, "scenes")
 SEED = 1
 LAYERS = ["answers", "table"]
+MORE = {"fakes": ["received"], "receiver": ["summaries"]}   # what a scene with fakes, or a receiver's, writes besides
 LONG = 40_000   # a body whose canonical text is longer is written as its SHA-256 and length
 WHO = ("nobody", "viewer", "editor", "owner", "admin-one-step", "admin")
 ACCOUNTS = {"admin-one-step": "admin", "admin": "admin-two"}   # who a scene names: the account that is signed in
@@ -115,6 +117,9 @@ def filled(value, kept):
 
 
 def pointed(value, pointer):
+    """The value at a JSON pointer. [list, position]: two pointers, the item of the first the second counts, from 1."""
+    if isinstance(pointer, list):
+        return pointed(value, pointer[0])[pointed(value, pointer[1]) - 1]
     for part in pointer.split("/")[1:]:
         value = value[int(part)] if isinstance(value, list) else value[part]
     return value
@@ -182,13 +187,17 @@ def masked(value):
             out["words"], out["positions"] = ["<word>"] * len(out["words"]), ["<n>"] * len(out["positions"])
             if "expires" in out:
                 out["expires"] = "<n>"   # by the machine's own clock
+        if out.get("code") == "offsite_wrong_word":   # which word is asked is drawn
+            out["word"], out["detail"] = "<n>", re.sub("Word [0-9]+", "Word <n>", out["detail"])
         return out
     return [masked(v) for v in value] if isinstance(value, list) else value
 
 
-def entry(status, headers, raw, name, work, path):
+def entry(status, headers, raw, name, work, path, tidy=None, hashed=False):
     """[status, headers, body] as written: every header but UNSAID and those acts.USUAL says (one of those that is
-    missing is null); the body in the canonical form, or its SHA-256 and length where that is long."""
+    missing is null); the body in the canonical form, or its SHA-256 and length where that is long. tidy: a scene with
+    fakes' own names for what changes from run to run (their addresses) and for secrets. hashed: the body as its SHA-256
+    and length however short (a step's "hash": a page's whole answer, of which the step asks the status alone)."""
     kind = headers.get("content-type", "").partition(";")[0]
     if not raw:
         body = None
@@ -202,15 +211,19 @@ def entry(status, headers, raw, name, work, path):
     kept.update({k: None for k in acts.USUAL if k not in headers})
     # the packed length is zlib's own, and a phrase's is that of the words drawn
     if "content-length" in kept:
-        if kind in ("application/zip", "application/pdf") or (isinstance(body, dict) and "positions" in body):
+        drawn = isinstance(body, dict) and ("positions" in body or body.get("code") == "offsite_wrong_word")
+        if kind in ("application/zip", "application/pdf") or drawn:
             kept["content-length"] = "*"
+        elif tidy and (plain := raw.decode("utf-8", "surrogateescape")) != (other := tidy(plain)):
+            kept["content-length"] = str(len(other.encode("utf-8", "surrogateescape")))
         elif work.encode() in raw:   # the length of what is written, not of the machine's own folder
             kept["content-length"] = str(len(raw.replace(work.encode(), b"<data>")))
     if "set-cookie" in kept:   # a cleared cookie's date is the machine's own clock
         kept["set-cookie"] = re.sub("expires=[^;\n]+", "expires=<date>", kept["set-cookie"])
-    head = json.loads(name(canon.dumps(kept)))
-    text = name(canon.dumps(body).replace(work, "<data>"))
-    if len(text) > LONG:
+    tidy = tidy or (lambda text: text)
+    head = json.loads(tidy(name(canon.dumps(kept))))
+    text = tidy(name(canon.dumps(body).replace(work, "<data>")))
+    if hashed or len(text) > LONG:
         return [status, head, {"sha256": hashlib.sha256(text.encode("ascii")).hexdigest(), "length": len(text)}]
     return [status, head, json.loads(text)]
 
@@ -423,46 +436,207 @@ def form_steps(app, pid):
 
 # ---------------------------------------------------------------- one scene, in its own process
 
-def run_steps(session, steps, fixtures, work, kept, apart):
-    """([[label, entry…]], [the requests sent]) of the steps, run one after another from here. apart: each answer's
-    random values are named for itself, as each request is the first since the install."""
-    name, rows, sent = None, [], []
+class _Held:
+    """The time module for a server's module: time() is the recorder's clock; what only measures or waits stays."""
+
+    def __getattr__(self, name):
+        import time
+        return getattr(time, name)
+
+    def time(self):
+        from server import clock
+        return clock.time()
+
+
+def _hold_more():
+    """The clocks still.hold doesn't, which a scene with fakes reaches: a sign-in at a provider, what is sent to a
+    notification server or a storage, and a backup's name."""
+    import datetime
+    from server import backup, backup_jobs, clock, notify, offsite, offsite_jobs, offsite_s3, offsite_webdav, oidc
+    from server import routes_offsite, security, server_settings, smart
+
+    class At(datetime.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime.datetime.fromtimestamp(clock.time(), tz)
+
+    class Module:
+        datetime = At
+
+        def __getattr__(self, name):
+            return getattr(datetime, name)
+    # time.time: the throttle of failed sign-ins, what a restart notes, the backups' and copies' own times
+    for module in (backup, backup_jobs, notify, offsite, offsite_jobs, oidc, routes_offsite, security, server_settings,
+                   smart):
+        if hasattr(module, "time"):
+            module.time = _Held()
+    # time.monotonic too where it says what an answer is: a test sent again too soon (notify), and how long the
+    # provider's discovery, keys and a failure of theirs are remembered (oidc). Elsewhere it only bounds a real wait
+    # (net, offsite_s3, offsite_webdav, ocr, server_settings' watch) or paces what no answer shows (the progress of a run,
+    # main's request log, updates' one check at a time), and a clock standing still there would never end a wait
+    for module in (notify, oidc):
+        module.time.monotonic = module.time.time
+    backup.datetime = Module()
+    for target in (offsite_s3.Target, offsite_webdav.Target):   # their clock is a default, bound as they were read
+        import time
+        held = tuple(_Held().time if d is time.time else d for d in target.__init__.__defaults__)
+        target.__init__.__defaults__ = held
+
+
+def _only_this_machine(event, args):
+    """A scene's process reaches its fakes and nothing else: no name is looked up, no far host connected to."""
+    if event in ("socket.connect", "socket.sendto", "socket.sendmsg") and isinstance(args[1], tuple) \
+            and args[1][0] != "127.0.0.1":
+        raise RuntimeError("a scene reaches this machine alone")
+    if event == "socket.getnameinfo" and args[0][0] != "127.0.0.1" or \
+            event in ("socket.getaddrinfo", "socket.gethostbyname", "socket.gethostbyaddr") \
+            and args[0] not in ("127.0.0.1", None):
+        raise RuntimeError("a scene looks no name up")
+
+
+def work_of(session, step, world, kept):
+    """What a scene does that no request does: a thread's turn, a restart, the clock, the person at the provider."""
+    do = step["do"]
+    if do == "clock":
+        import datetime
+        instant = datetime.datetime.fromisoformat(step["to"].replace("Z", "+00:00")).timestamp()
+        session.given.at(instant)
+        session.held.INSTANT = instant
+    elif do == "jobs":
+        from server import jobs
+        for job, in session.db.execute("SELECT id FROM jobs WHERE state='queued' ORDER BY id").fetchall():
+            jobs.run(job)
+    elif do == "backup":
+        from server import backup_jobs
+        backup_jobs.run_queued()
+    elif do == "offsite":
+        from server import offsite_jobs
+        offsite_jobs.run_queued()
+    elif do == "notify":   # notify.tick, at the recorder's clock
+        from server import clock, notify
+        now = clock.time()
+        notify.due_doses(session.db, now)
+        notify.due_refills(session.db, now)
+        notify.run_queued(session.db, int(now))
+    elif do == "restart":   # what the next start reads of the settings saved for it
+        from server import server_settings
+        server_settings._started = None
+        server_settings.start()
+        server_settings.promote()   # ...and has run healthy with them, as python -m server would have found
+    elif do == "lose":   # the backups folder's files are gone, as from a failed disk
+        from server import config
+        for n in os.listdir(config.BACKUP_DIR):
+            if os.path.isfile(os.path.join(config.BACKUP_DIR, n)):
+                os.remove(os.path.join(config.BACKUP_DIR, n))
+    elif do == "authorize":
+        kept["code"], kept["state"] = world.fakes["provider"].authorize(filled(step["url"], kept))
+    elif do == "fake":
+        world.set(step["name"], filled(step["set"], kept))
+    else:
+        raise SystemExit(f"a step does {do!r}, which isn't known")
+
+
+def holds(db, blob):
+    """What a sealed body sent to a storage holds, opened as the server would open it: a copy's backup as the names in
+    its archive, a key envelope by the recovery phrase kept, as whether it holds this install's key."""
+    from server import crypto, offsite
+    try:
+        if blob[:4] == b"SGE1":
+            keys = offsite.open_envelope(blob, offsite.recovery_entropy(db))["keys"]
+            return {"opens": "by the phrase", "keys": len(keys), "this_install's": crypto.keyring.load()[0] in keys}
+        with tempfile.TemporaryDirectory() as tmp:
+            sealed, opened = os.path.join(tmp, "copy.sge"), os.path.join(tmp, "sanguity-backup-20000101-000000.tar.gz")
+            with open(sealed, "wb") as f:
+                f.write(blob)
+            offsite.unseal_file(sealed, opened)
+            with tarfile.open(opened) as tar:
+                return {"opens": "by the key file", "files": sorted(tar.getnames())}
+    except (offsite.Refused, tarfile.TarError) as e:
+        return {"opens": False, "why": type(e).__name__}
+
+
+def run_steps(session, steps, fixtures, work, kept, apart, world=None):
+    """([[label, entry…]], [the requests sent], [[label, what the fakes received]]) of the steps, run one after another
+    from here. apart: each answer's random values are named for itself, as each request is the first since the
+    install. world: the fakes the scene started."""
+    name, rows, sent, received, tidy, secret = None, [], [], [], None, set()
+    if world:
+        world.opened = lambda blob: holds(session.db, blob)
+        tags = {}   # an install's own 12 hex in a storage's names, by first appearance
+        kept.update(world.values)
+        kept.update({f"cookie_{who}": session._cookies[ACCOUNTS.get(who, who)] for who in WHO[1:]})
+
+        def tidy(text):
+            for was, now in world.swaps:
+                text = text.replace(was, now)
+            if {"s3", "webdav"} & set(world.fakes):   # a backup's packed size is its files' times' too
+                text = re.sub(r'("(?:size|total_size|backup_size)": ?)[0-9]{4,}', r'\1"<size>"', text)
+                text = re.sub(r"(sanguity-send(?:ing)?-)([0-9a-f]{12})(?![0-9a-f])",
+                              lambda m: f"{m[1]}<install-{tags.setdefault(m[2], len(tags) + 1)}>", text)
+            return fakes.hide(re.sub("(code_challenge=)[A-Za-z0-9_-]{43}", r"\1<code-challenge>", text))
     for number, step in steps:
         session.given.seed(f"{SEED} {session.case} {number}")
         session.drawn.seed(f"{SEED} {session.case} {number} drawn")
         session.held.hold_names()
-        label = step.get("label") or f"{step['send']['method']} {step.get('route') or step['send']['path']}"
-        everyone = WHO if step["as"] == "*" else (step["as"],)
+        if "do" in step:
+            label = step.get("label") or f"do {step['do']}"
+            work_of(session, step, world, kept)
+            sent.append({"label": label, "step": number, **{k: v for k, v in step.items() if k != "label"}})
+        else:
+            label = step.get("label") or f"{step['send']['method']} {step.get('route') or step['send']['path']}"
+        everyone = () if "do" in step else WHO if step["as"] == "*" else (step["as"],)
         answers = []
         for who in everyone:
             send = filled(copy.deepcopy(step["send"]), kept)
-            (status, headers, raw), request_sent = request(session, who, send, fixtures)
+            (status, said, raw), request_sent = request(session, who, send, fixtures)
             if step.get("refused") and status < 400:
                 raise SystemExit(f"{label}: its shape is refused, and it was answered {status}")
+            if step.get("want", status) != status:   # (never the answer's words: a scene's secrets go in some)
+                raise SystemExit(f"step {number} {label}: wanted {step['want']}, answered {status}")
             name = Names(()) if apart or name is None else name
             name.randoms = canon.Randoms(session.given.values)
-            answers.append(entry(status, headers, raw, name, work, send["path"].partition("?")[0]))
+            answers.append(entry(status, said, raw, name, work, send["path"].partition("?")[0], tidy,
+                                 step.get("hash", False)))
             # and as the scene has it, each {name} for a reader to fill from its own answers; it counts the length
             unsent = step["send"]
             headers, data = written(session, who, unsent, fixtures) if "file" not in unsent else (
                 request_sent["headers"], base64.b64decode(request_sent["body"]))
+            if world:   # a secret is named here too: a reader fills what is unfilled
+                body = base64.b64decode(request_sent["body"]).decode("utf-8", "surrogateescape")
+                for key in sorted(secret):   # what an answer gave and is a secret, named where it's sent back
+                    body = body.replace(json.dumps(kept[key]), json.dumps(f"<{key}>"))
+                body = fakes.hide(body)
+                request_sent = {**json.loads(tidy(json.dumps({**request_sent, "body": ""}))),
+                                "body": base64.b64encode(body.encode("utf-8", "surrogateescape")).decode("ascii")}
             sent.append({"label": label, "step": number, "apart": apart, **request_sent, "keep": step.get("keep") or {},
+                         **{k: step[k] for k in ("keep_cookie", "secret") if k in step},
                          "unfilled": {"path": unsent["path"], "body": base64.b64encode(data).decode("ascii"),
                                       "headers": {k: v for k, v in headers.items() if k != "content-length"}}})
             for key, pointer in (step.get("keep") or {}).items():
                 kept[key] = pointed(json.loads(raw), pointer)
-        rows.append([label, *answers])
-    return rows, sent
+                secret.update([key] if key in step.get("secret", ()) else ())
+            for key, cookie in (step.get("keep_cookie") or {}).items():
+                kept[key] = next(line.partition(";")[0] for line in said["set-cookie"].split("\n")
+                                 if line.startswith(cookie + "=") and not line.startswith(cookie + '=""'))
+        if answers:
+            rows.append([label, *answers])
+        if world and (got := world.take()):
+            name = name or Names(())
+            name.randoms = canon.Randoms(session.given.values)
+            received.append([f"{number}. {label}", json.loads(tidy(name(canon.dumps(got).replace(work, "<data>"))))])
+    if world and (left := world.unused()):
+        raise SystemExit(f"a fault was never used, of: {', '.join(left)}")
+    return rows, sent, received
 
 
-def forked(session, steps, fixtures, work, apart):
+def forked(session, steps, fixtures, work, apart, names=()):
     """run_steps in a forked process: what it writes in memory goes with it."""
     receive, send = os.pipe()
     sys.stdout.flush()
     sys.stderr.flush()
     child = os.fork()
     if not child:
-        code = 1
+        code, world = 1, None
         try:
             ctypes.CDLL(None).prctl(1, signal.SIGKILL)   # PR_SET_PDEATHSIG: it goes when the scene's process is stopped
             os.close(receive)
@@ -472,10 +646,18 @@ def forked(session, steps, fixtures, work, apart):
             session.loop = asyncio.new_event_loop()
             session.db = dbm.connect()
             kept = {"pid": session.pid}
+            if names:
+                from server import clock
+                world = fakes.World(names, lambda: clock.time())
             with os.fdopen(send, "wb") as f:
-                pickle.dump(run_steps(session, steps, fixtures, work, kept, apart), f)
+                pickle.dump(run_steps(session, steps, fixtures, work, kept, apart, world), f)
             code = 0
+        except BaseException as e:   # where it happened, without its words: a scene's secrets go in some
+            from server.tracebacks import quiet_traceback
+            print(e if isinstance(e, SystemExit) else quiet_traceback(e), file=sys.stderr)
         finally:
+            if world:
+                world.stop()
             sys.stdout.flush()
             sys.stderr.flush()
             os._exit(code)
@@ -510,14 +692,25 @@ def write(out, rows):
 
 
 def one(args):
+    global SEED
+    SEED = args.seed
     work = args.work
     with open(os.path.join(args.scenes, args.one + ".json"), encoding="utf-8") as f:
         scene = json.load(f)
     import datetime
     instant = datetime.datetime.fromisoformat(scene["now"].replace("Z", "+00:00")).timestamp()
     record._check_zone("UTC", instant)
+    if scene["install"] == "receiver":
+        return receiving.record_scene(args, scene, instant, _only_this_machine)
+    names = scene.get("fakes") or ()
+    if names:   # the module acts._start installs, its guard changed first: this machine is reached, nothing else
+        folder, module = still.child(work, instant)
+        sys.path.insert(0, folder)
+        importlib.import_module(module)._no_network = _only_this_machine
     session = acts._start(work, args.code, instant)
     session.case = args.one
+    if names:
+        _hold_more()
     INSTALLS[scene["install"]](session)
     _held()
     session.drawn = _drawn(session.given)
@@ -532,11 +725,12 @@ def one(args):
         install = os.path.join(args.installs, args.one)
         shutil.copytree(snapshot, os.path.join(install, "data"), symlinks=True,
                         ignore=shutil.ignore_patterns("tmp", still.CHILD + ".py"))
-        named = {step["as"] for _, step in steps} - {*WHO, "*"}
+        named = {step["as"] for _, step in steps if "as" in step} - {*WHO, "*"}
         cookies = {who: session._cookies[ACCOUNTS.get(who, who)] for who in (*WHO[1:], *sorted(named))}
         record._write(install, "cookies.json", json.dumps({"pid": session.pid, "cookies": cookies}, indent=1) + "\n")
-        record._write(install, "environment.json", json.dumps(environment("UTC"), indent=1) + "\n")
-    rows, sent = [], []
+        record._write(install, "environment.json",
+                      json.dumps({**environment("UTC"), **scene.get("env", {})}, indent=1) + "\n")
+    rows, sent, received = [], [], []
     try:
         if scene.get("apart"):
             # what is refused for its shape writes nothing: all of those from one fork, each other request from its own
@@ -545,7 +739,7 @@ def one(args):
             by_step = {}
             for group in [shared] * bool(shared) + [[step] for step in alone]:
                 record._restore(snapshot, work)
-                got, requests = forked(session, group, args.fixtures, work, True)
+                got, requests, _ = forked(session, group, args.fixtures, work, True)
                 for (number, step), (label, *answers) in zip(group, got):
                     by_step.setdefault(number, [[label], []])
                     by_step[number][0] += answers
@@ -554,14 +748,16 @@ def one(args):
             rows = [by_step[number][0] for number in sorted(by_step)]
             sent = [one for number in sorted(by_step) for one in by_step[number][1]]
         else:
-            rows, sent = forked(session, steps, args.fixtures, work, False)
+            rows, sent, received = forked(session, steps, args.fixtures, work, False, names)
     finally:
         shutil.rmtree(snapshot, ignore_errors=True)
     if args.installs:
         record._write(install, "requests.json", json.dumps(sent, indent=1) + "\n")
     out = os.path.join(args.out, args.one)
     write(out, rows)
-    files = [step["send"]["file"] for _, step in steps if "file" in step["send"]]
+    if names:
+        record._write(out, "received.json", canon.tight(canon.dumps(received)))
+    files = [step["send"]["file"] for _, step in steps if "file" in step.get("send", ())]
     about = {"zone": "UTC", "instant": record._iso(instant), "files": files, "choices": [], "random": []}
     record._write(out, "case.json", canon.tight(canon.dumps(about)))   # last: a case without it died half-way
     return 0
@@ -574,6 +770,17 @@ def environment(zone):
     return {k: v for k, v in record._env("<data>", zone).items()
             if k.startswith("SANGUITY_") or k in ("LANG", "LC_ALL", "TZ", "TMPDIR")}
 
+def _read(args, name):
+    with open(os.path.join(args.scenes, name + ".json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def layers(scene):
+    """The files a scene's recording is made of, besides case.json."""
+    kind = "receiver" if scene["install"] == "receiver" else "fakes" if scene.get("fakes") else None
+    return LAYERS + MORE.get(kind, [])
+
+
 def _scene(args, name):
     work = os.path.realpath(tempfile.mkdtemp(prefix="sanguity-rec-"))
     try:
@@ -582,8 +789,10 @@ def _scene(args, name):
                    args.fixtures, "--out", args.out, "--scenes", args.scenes, "--one", name, "--work", work]
         if args.installs:
             command += ["--installs", args.installs]
+        command += ["--seed", str(args.seed)]
         try:
-            done = subprocess.run(command, env=record._env(work, "UTC"), stdin=subprocess.DEVNULL, cwd=work,
+            env = {**record._env(work, "UTC"), **_read(args, name).get("env", {})}
+            done = subprocess.run(command, env=env, stdin=subprocess.DEVNULL, cwd=work,
                                   timeout=args.time_limit)
         except subprocess.TimeoutExpired:
             return f"past its {args.time_limit} seconds"
@@ -613,6 +822,13 @@ def differences(a, b):
             for i, ident in enumerate(ids):
                 who = f", as {WHO[i]}" if len(ids) == len(WHO) else ""
                 out[label + (f" (#{nth})" if nth > 1 else ""), who] = answers[ident]
+        for more in sorted({m for ms in MORE.values() for m in ms}):
+            try:
+                with open(os.path.join(root, scene, more + ".json"), encoding="ascii") as f:
+                    for label, value in json.load(f):
+                        out[f"{more}, {label}", ""] = [None, None, value]
+            except FileNotFoundError:
+                continue
         return out
     out = []
     for scene in sorted({n for root in (a, b) for n in os.listdir(root) if os.path.isdir(os.path.join(root, n))}):
@@ -626,6 +842,8 @@ def differences(a, b):
             said = f"{scene}: {key[0]}{key[1]}: "
             if x is None or y is None:
                 out.append(said + f"only in {a if y is None else b}")
+            elif x[0] is None:
+                out.append(said + "differs")
             elif x[0] != y[0]:
                 out.append(said + f"{x[0]} -> {y[0]}")
             else:
@@ -644,6 +862,9 @@ def main(argv=None):
     parser.add_argument("--scene", help="only the scenes whose name matches")
     parser.add_argument("--time-limit", type=int, default=record.TIME_LIMIT)
     parser.add_argument("--any-versions", action="store_true")
+    parser.add_argument("--seed", type=int, default=SEED, help="what each step's random values are made from: the "
+                                                               "committed recording's is 1, and what is written the "
+                                                               "same for any")
     parser.add_argument("--one", help=argparse.SUPPRESS)
     parser.add_argument("--work", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
@@ -671,12 +892,14 @@ def main(argv=None):
     if args.installs and os.path.exists(args.installs) and (not os.path.isdir(args.installs)
                                                             or os.listdir(args.installs)):
         return refuse("--installs is there already and isn't an empty folder.")
+    if args.installs and os.path.realpath(args.installs) == os.path.realpath(args.out):
+        return refuse("--installs and --out are the same folder: the recording and the installs would be mixed.")
     names = sorted(n[:-5] for n in os.listdir(args.scenes) if n.endswith(".json")
                    and (args.scene is None or fnmatch.fnmatchcase(n[:-5], args.scene)))
     if not names:
         return refuse("no scene matches.")
     os.makedirs(args.out, exist_ok=True)
-    meant = {n: LAYERS for n in names}
+    meant = {n: layers(_read(args, n)) for n in names}
     made.write(args.out, args.code, meant)
     failed = [(n, code) for n in names if (code := _scene(args, n))]
     for name, code in failed:

@@ -70,6 +70,7 @@ pub fn parts(test: &str, edition: Edition) -> Made<Parts> {
         ears: Arc::new(Listening::default()),
         outside: Vec::new(),
         receiver: None,
+        receiver_own: None,
         summary: None,
     })
 }

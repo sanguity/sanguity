@@ -615,6 +615,7 @@ fn lab_names(name: &str, args: &[Value]) -> Option<Said> {
             maybe_said(names.canonical(text(0)?, text(1)?))
         }
         "names::LabNames::loinc_of" => maybe_said(reading(any(1)?)?.loinc_of(text(0)?)),
+        "names::LabNames::learned" => maybe_said(LabNames::built_in().learned(text(0)?)),
         "names::LabNames::series" => {
             gave(reading(any(4)?)?.series(text(0)?, text(1)?, &texts(2)?, specimen(3)?))
         }

@@ -1,7 +1,11 @@
 //! The records' tables. Rows come in the order they were made (by `rowid`, which is the id where the id is a number)
 
-use super::table;
+use rusqlite::params;
+
+use super::{ProfileId, table};
+use crate::error::StoreError;
 use crate::sealed::{Kept, KeptSpaced, Sealed};
+use crate::tx::Read;
 use crate::undo::What;
 
 table! {
@@ -218,5 +222,109 @@ table! {
             What what: What,
             Row row: Sealed<Kept>,
         }
+    }
+}
+
+/// [`edits_of_target`]'s statement
+pub(crate) const EDITS_OF_TARGET: &str =
+    "SELECT id FROM edits WHERE profile_id = ?1 AND target = ?2 ORDER BY id";
+
+/// The numbers of the profile's corrections of the event whose key's hash is `target`, in order. They are found by the
+/// index `edits_target`, without a look at the others
+pub fn edits_of_target(
+    of: &Read<'_>,
+    profile: ProfileId,
+    target: &str,
+) -> Result<Vec<i64>, StoreError> {
+    let mut statement = of.db.prepare_cached(EDITS_OF_TARGET)?;
+    let ids = statement.query_map(params![profile.0, target], |row| row.get(0))?;
+    Ok(ids.collect::<Result<_, _>>()?)
+}
+
+/// How much a profile's records come from, counted without opening any
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Sizes {
+    /// The person's corrections
+    pub corrections: u64,
+    pub events: u64,
+    pub results: u64,
+    /// The length of what is stored of the events, series, results, imports' lists, what imports keep of the records
+    /// they changed, and corrections
+    pub bytes: u64,
+    /// Of those, what is text of the records however it is sealed: at least this much is read when they are put
+    /// together
+    pub text: u64,
+    /// The length of the longest one of the texts in `bytes`
+    pub longest: u64,
+}
+
+/// The profile's [`Sizes`]
+pub fn sizes(of: &Read<'_>, profile: ProfileId) -> Result<Sizes, StoreError> {
+    let stored = [
+        ("events", "body"),
+        ("events", "detail"),
+        ("events", "cost"),
+        ("series", "body"),
+        ("results", "body"),
+        ("imports", "meta"),
+        ("edits", "value"),
+    ];
+    let mut lengths: Vec<String> = stored
+        .map(|(table, column)| {
+            format!("SELECT length(\"{column}\") AS n FROM \"{table}\" WHERE profile_id = ?1")
+        })
+        .into();
+    // what an import keeps of the records it changed is the profile's through the import
+    lengths.push(
+        "SELECT length(previous) AS n FROM sync_changes \
+         WHERE import_id IN (SELECT id FROM imports WHERE profile_id = ?1)"
+            .to_owned(),
+    );
+    // what sealing adds to a text is less than this
+    let sql = format!(
+        "SELECT (SELECT COUNT(*) FROM edits WHERE profile_id = ?1), \
+         (SELECT COUNT(*) FROM events WHERE profile_id = ?1), \
+         (SELECT COUNT(*) FROM results WHERE profile_id = ?1), \
+         COALESCE(SUM(n), 0), COALESCE(SUM(max(n - 64, 0)), 0), COALESCE(MAX(n), 0) FROM ({})",
+        lengths.join(" UNION ALL ")
+    );
+    let found = of.db.query_row(&sql, [profile.0], |row| {
+        let number = |at| row.get::<_, i64>(at).map(i64::unsigned_abs);
+        Ok(Sizes {
+            corrections: number(0)?,
+            events: number(1)?,
+            results: number(2)?,
+            bytes: number(3)?,
+            text: number(4)?,
+            longest: number(5)?,
+        })
+    })?;
+    Ok(found)
+}
+
+/// The lab-name matches that a profile's own reviews made, whose number changes when they go
+pub mod own_labmaps {
+    use crate::error::StoreError;
+    use crate::rows::ProfileId;
+    use crate::tx::{Read, Write};
+
+    /// How many there are
+    pub fn count(of: &Read<'_>, profile: ProfileId) -> Result<usize, StoreError> {
+        let there: i64 = of.db.query_row(
+            "SELECT COUNT(*) FROM labmaps NOT INDEXED WHERE profile_id = ?1",
+            [profile.0],
+            |row| row.get(0),
+        )?;
+        Ok(usize::try_from(there).unwrap_or(usize::MAX))
+    }
+
+    /// Raises the matches' number, after some have gone with their profile or its rows (`labmap.forget_profile`)
+    pub fn changed(into: &Write<'_>) -> Result<(), StoreError> {
+        into.db()?.execute(
+            "INSERT INTO meta(k, v) VALUES('labmaps_rev', '1')
+                 ON CONFLICT(k) DO UPDATE SET v = CAST(v AS INTEGER) + 1",
+            [],
+        )?;
+        Ok(())
     }
 }

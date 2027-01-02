@@ -25,7 +25,7 @@ use vault::error::VaultError;
 use zeroize::{Zeroize, Zeroizing};
 
 use super::room::{Coming, slack};
-use super::sealed::SealedFile;
+use super::sealed::{SealedFile, SealedJob};
 use super::{
     DISCARDED, Held, READY, Sealing, UploadId, UploadInfo, UploadLimits, clash, clashes, column,
     count, delete_files, folder, own, pending, private, receiving, refused, remove_folder, size,
@@ -197,6 +197,11 @@ fn sent(r: &Read<'_>, p: ProfileId, up: UploadId) -> Result<Vec<SentFile>, Actio
         .collect()
 }
 
+/// The holder of one file that is read by itself
+fn job(d: &Desk) -> Arc<SealedJob> {
+    SealedJob::new(d.store().shared_keys())
+}
+
 /// The first `most` bytes of an opened file
 fn start_of(file: &SealedFile, most: usize) -> Result<Zeroizing<Vec<u8>>, OpenError> {
     let most = usize::try_from(file.size()?).map_or(most, |size| size.min(most));
@@ -208,7 +213,7 @@ fn start_of(file: &SealedFile, most: usize) -> Result<Zeroizing<Vec<u8>>, OpenEr
 
 /// The first `most` bytes of what the sealed file at `path`, of `bytes`, holds
 fn head(d: &Desk, path: &Path, bytes: u64, most: usize) -> Result<Zeroizing<Vec<u8>>, ActionError> {
-    let file = SealedFile::open(path, d.store().keys(), bytes)?;
+    let file = SealedFile::open(&job(d), path, bytes)?;
     start_of(&file, most).map_err(|_| StoreError::from(VaultError::Damaged).into())
 }
 
@@ -424,7 +429,7 @@ impl Of<'_> {
             return Err(unpack_full(self.d, 0));
         }
         let path = folder(self.d, self.p, self.up).join(&zip.file);
-        let file = Arc::new(SealedFile::open(&path, self.d.store().keys(), zip.bytes)?);
+        let file = Arc::new(SealedFile::open(&job(self.d), &path, zip.bytes)?);
         let mut to = Unpacking {
             of: self,
             rules,
@@ -474,7 +479,7 @@ impl Of<'_> {
         let path = folder(self.d, self.p, self.up).join(&entry.file);
         // one found damaged isn't kept, as it can't be written again
         let damaged = Ok(Rewrite::Failed("KeyError_"));
-        let file = match SealedFile::open(&path, self.d.store().keys(), entry.bytes) {
+        let file = match SealedFile::open(&job(self.d), &path, entry.bytes) {
             Ok(file) => Arc::new(file),
             Err(StoreError::Vault(VaultError::Damaged)) => return damaged,
             Err(error) => return Err(error.into()),
