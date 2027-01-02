@@ -37,7 +37,7 @@ pub(crate) struct Brought {
 named_only!(Brought);
 
 /// The digit `c` is, in any script's, as Python's `\d` and `int` take it
-fn digits(chars: &[char]) -> Option<u32> {
+pub(super) fn digits(chars: &[char]) -> Option<u32> {
     let digit = |n: u32, c: &char| Some(n * 10 + u32::from(decimal(*c)?));
     chars.iter().try_fold(0, digit)
 }
