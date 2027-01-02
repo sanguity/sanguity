@@ -7,24 +7,25 @@ use std::sync::Arc;
 use pycompat::date::DateTime;
 use pycompat::json::{Int, Object, Options, Value, read as parsed};
 use pycompat::zone::Zone;
+use records::Edition;
 use records::docs::links::{event_reference, own_reference, rec_hash};
 use store::activity::System;
 use store::rows::ProfileId;
 use store::rows::documents::{Keep, keep};
 use store::rows::entries::{doc_catalog, doc_links, doc_tags};
 use store::rows::install::settings as rows_of;
-use store::rows::records::{events, imports};
+use store::rows::records::{edits, events, imports};
 use store::sealed::Kept;
 use store::tx::Write;
 use vault::password::Pepper;
 
 use super::{
-    Brought, Correction, Load, UNDO_MOST, bulk, compact, correct, details, imported, keys,
+    Brought, Correction, Load, UNDO_MOST, bulk, clock, compact, correct, details, imported, keys,
     load_back, mark, merged, move_keys, put, tags_back, undo_token,
 };
 use crate::call::{By, Call};
 use crate::common::Made;
-use crate::common::desk::server;
+use crate::common::desk::{open, server};
 use crate::common::rows::{lines, profile, read, write};
 use crate::desk::Desk;
 use crate::docs::links;
@@ -588,6 +589,118 @@ fn a_mark_past_the_room_of_a_note_is_left_out() -> Made<()> {
     Ok(())
 }
 
+#[test]
+fn an_export_s_tags_are_made_before_its_rules_which_name_them_by_number() -> Made<()> {
+    let d = server("unit-docs-tags-first")?;
+    let when = when()?;
+    let c = when.call();
+    let p = profile(&d, "Made Up")?;
+    let data = json(
+        r#"{"docTags":[{"name":"Listed","colour":3}],
+            "docCatalog":[{"key":"made:1","tags":["entry only"],"ruled":{"tags":[["Rule only",1]]}}]}"#,
+    )?;
+    let Value::Object(data) = data else {
+        return Err("an object".into());
+    };
+    let brought = Brought::check(&data, &["LISTED", "Rule only"])?;
+    let counts = within(&d, |w| {
+        let tags = tags_back(w, &c, p, &brought)?;
+        // what the rules are loaded with; a tag only an entry names isn't there yet
+        let of = ["listed", "rule ONLY", "entry only"].map(|name| tags.number(name));
+        assert_eq!(of, [Some(1), Some(2), None]);
+        let load = Load {
+            d: &d,
+            c: &c,
+            p,
+            rules: &HashMap::from([(1, 70)]),
+            ids: &|_, _| None,
+        };
+        load_back(w, &load, &brought, tags)
+    })?;
+    assert_eq!(
+        counts.get(..2),
+        Some(&[("docCatalog", 1), ("docTags", 3)][..])
+    );
+    assert_eq!(
+        state(&d, &c, p)?,
+        r#"[[[1,"Listed",3],[2,"Rule only",0],[3,"entry only",0]],[["made:1",{"tags":[3],"ruled":{"tags":{"2":70}}}]],[]]"#
+    );
+    // an export of rules alone brings their tags too, and one of nothing makes none
+    for (rules, n) in [(&["Another"][..], 4), (&[], 4)] {
+        let brought = Brought::check(&Object::new(), rules)?;
+        within(&d, |w| tags_back(w, &c, p, &brought).map(|_| ()))?;
+        assert_eq!(read(&d, |r| Ok(doc_tags::of_profile(r, p)?.count()))?, n);
+    }
+    Ok(())
+}
+
+#[test]
+fn old_marks_that_can_t_be_read_end_the_load_on_a_server() -> Made<()> {
+    for edition in [Edition::Server, Edition::Phone] {
+        let d = open(
+            &format!("unit-docs-marks-unread-{edition:?}"),
+            edition,
+            false,
+        )?;
+        let when = when()?;
+        let c = when.call();
+        let p = profile(&d, "Made Up")?;
+        write(&d, |w| {
+            let set = rows_of::Set {
+                key: "keyDocs",
+                value: rows_of::Value::Sealed("{}"),
+                changed: 1,
+                changed_by: None,
+            };
+            rows_of::set_profile(w, p, &set)
+        })?;
+        let damage = store::raw::Change::Update {
+            table: "settings".to_owned(),
+            key: vec![("id".to_owned(), store::raw::Cell::Int(1))],
+            cells: vec![(
+                "sealed".to_owned(),
+                store::raw::Cell::Text("enc:1:AAAA".to_owned()),
+            )],
+        };
+        store::raw::change(d.store(), &[damage])?;
+        let before = store::raw::read(d.store())?;
+        let data = json(r#"{"docTags":[{"name":"Listed","colour":3}]}"#)?;
+        let came = loaded(&d, &c, p, (&data, &[], &HashMap::new()));
+        // a phone goes on with the rest, as one damaged value is never all of them there
+        assert_eq!(came.is_ok(), edition == Edition::Phone);
+        assert_eq!(
+            store::raw::read(d.store())? == before,
+            edition == Edition::Server
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn no_mark_is_moved_beside_a_record_that_can_t_be_read() -> Made<()> {
+    for column in ["body", "detail"] {
+        let d = server(&format!("unit-docs-mark-beside-{column}"))?;
+        let when = when()?;
+        let c = when.call();
+        let p = profile(&d, "Made Up")?;
+        letters(&d, p)?;
+        let damage = store::raw::Change::Update {
+            table: "events".to_owned(),
+            key: vec![("id".to_owned(), store::raw::Cell::Int(1))],
+            cells: vec![(
+                column.to_owned(),
+                store::raw::Cell::Text("enc:1:AAAA".to_owned()),
+            )],
+        };
+        store::raw::change(d.store(), &[damage])?;
+        let before = store::raw::read(d.store())?;
+        let came = marked(&d, &c, p, r#"{"two":{"kind":"poa"}}"#);
+        assert!(matches!(came, Err(ActionError::Unreadable)), "{column}");
+        assert_eq!(store::raw::read(d.store())?, before);
+    }
+    Ok(())
+}
+
 // ------------------------------------------------------------ a key that moves
 
 fn moves(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
@@ -654,6 +767,39 @@ fn what_is_under_the_new_key_already_wins() -> Made<()> {
         state(&d, &c, p)?,
         r#"[[],[["new",{"note":"new"}]],[["new",{"type":"event","key":"seen"},"linked"],["else",{"type":"event","key":"new"},"linked"]]]"#
     );
+    Ok(())
+}
+
+#[test]
+fn keys_that_follow_one_another_take_the_links_in_the_order_of_their_hashes() -> Made<()> {
+    let d = server("unit-docs-moved-chain")?;
+    let when = when()?;
+    let c = when.call();
+    let keys = keys(&d, &c);
+    // of two keys of which the first becomes the second and that a third, whichever's link is met first
+    for second_first in [true, false] {
+        let p = profile(&d, "Made Up")?;
+        let hash = |key: &str| links::event_hash(&keys, key);
+        let found = (0..100).map(|n| (format!("old{n}"), format!("mid{n}")));
+        let (old, mid) = found
+            .into_iter()
+            .find(|(old, mid)| (hash(mid) < hash(old)) == second_first)
+            .ok_or("two keys")?;
+        // put in the other way round
+        let order = match second_first {
+            true => [&old, &mid],
+            false => [&mid, &old],
+        };
+        for key in order {
+            linked(&d, &c, p, "doc", &event_reference(key), "linked")?;
+        }
+        let to = moves(&[(&old, &mid), (&mid, "new")]);
+        within(&d, |w| move_keys(&d, w, &c, p, &to, None))?;
+        let said = state(&d, &c, p)?;
+        assert!(said.contains(r#""key":"new""#), "{said}");
+        // met last, the first finds its place still taken, and goes
+        assert_eq!(said.contains(&mid), second_first, "{said}");
+    }
     Ok(())
 }
 
@@ -747,6 +893,47 @@ fn records(d: &Desk, p: ProfileId, rows: &[(&str, &str, Option<&str>)]) -> Made<
         w.bump(p)?;
         Ok(())
     })
+}
+
+#[test]
+fn a_removal_s_undo_names_at_most_500_documents_and_none_where_one_can_t_be_read() -> Made<()> {
+    let d = server("unit-docs-501")?;
+    let when = when()?;
+    let c = when.call();
+    let p = profile(&d, "Made Up")?;
+    let named: Vec<(String, String)> = (0..501)
+        .map(|n| (format!("made:{n}"), format!("d{n}")))
+        .collect();
+    let rows: Vec<_> = named
+        .iter()
+        .map(|(key, doc)| ("letter", key.as_str(), Some(doc.as_str())))
+        .collect();
+    records(&d, p, &rows)?;
+    let bill = own_reference("bill", &Value::Int(Int::Small(4)));
+    for (key, _) in &named {
+        linked(&d, &c, p, key, &bill, "linked")?;
+    }
+    write(&d, |w| w.bump(p).map(|_| ()))?;
+    let of = || within(&d, |w| links::documents_of(&d, w, &c, p, &bill));
+    let docs = of()?;
+    assert_eq!(docs.len(), 500);
+    let damage = store::raw::Change::Update {
+        table: "events".to_owned(),
+        key: vec![("id".to_owned(), store::raw::Cell::Int(7))],
+        cells: vec![(
+            "body".to_owned(),
+            store::raw::Cell::Text("enc:1:AAAA".to_owned()),
+        )],
+    };
+    store::raw::change(d.store(), &[damage])?;
+    let unread = |came: Result<(), ActionError>| matches!(came, Err(ActionError::Unreadable));
+    assert!(unread(of().map(|_| ())));
+    let again = within(&d, |w| {
+        links::to_link_again(&d, w, &c, p, &docs).map(|_| ())
+    });
+    assert!(unread(again));
+    assert!(unread(marked(&d, &c, p, r#"{"made:9":{"kind":"poa"}}"#)));
+    Ok(())
 }
 
 #[test]
@@ -940,6 +1127,114 @@ fn a_record_is_marked_as_the_kind_it_is_shown_as() -> Made<()> {
         state(&d, &c, p)?,
         r#"[[],[["message",{"kind":"key","keyKind":"poa","filed":true}]],[]]"#
     );
+    Ok(())
+}
+
+#[test]
+fn not_these_alone_leaves_a_document_in_the_inbox() -> Made<()> {
+    let d = server("unit-docs-inbox")?;
+    let when = when()?;
+    let c = when.call();
+    let p = profile(&d, "Made Up")?;
+    letters(&d, p)?;
+    entry(&d, &c, p, "one", r#"{"kind":"other","filed":false}"#)?;
+    let Value::Object(sent) = json(r#"{"suggest":false}"#)? else {
+        return Err("an object".into());
+    };
+    let doc = DocId("d1".to_owned());
+    let undo = details(&d, &c, p, &doc, &sent, &Object::new())?.value;
+    assert!(undo.is_none());
+    assert_eq!(
+        state(&d, &c, p)?,
+        r#"[[],[["one",{"kind":"other","filed":false,"suggest":false}]],[]]"#
+    );
+    assert!(lines(&d, Some(p))?.is_empty());
+    Ok(())
+}
+
+/// What each correction of the profile's says
+fn says(d: &Desk, p: ProfileId) -> Made<Vec<String>> {
+    read(d, |r| {
+        let mut out = Vec::new();
+        for row in edits::of_profile(r, p)? {
+            let value = row?.value.as_ref().and_then(|value| r.open(value).ok());
+            out.push(value.map_or_else(String::new, |Kept(value)| compact(&value)));
+        }
+        Ok(out)
+    })
+}
+
+#[test]
+fn a_correction_keeps_the_time_and_what_was_moved_of_the_one_before() -> Made<()> {
+    let d = server("unit-docs-corrected-twice")?;
+    let when = when()?;
+    let c = when.call();
+    let p = profile(&d, "Made Up")?;
+    letters(&d, p)?;
+    let made = |action: &'static str, says: Vec<(&'static str, Value)>| {
+        within(&d, |w| {
+            let event = imported(&d, w, p, 1)?.ok_or(ActionError::Unreadable)?;
+            let event = &event;
+            correct(
+                &d,
+                w,
+                &c,
+                p,
+                Correction {
+                    event,
+                    action,
+                    says,
+                },
+            )
+        })
+    };
+    let words = |said: &str| Value::Str(said.to_owned());
+    made("date", vec![("t", words("2026-10-02T17:45:00"))])?;
+    let Value::Object(sent) = json(r#"{"date":"2026-10-03"}"#)? else {
+        return Err("an object".into());
+    };
+    let doc = DocId("d1".to_owned());
+    details(&d, &c, p, &doc, &sent, &Object::new())?;
+    let was = r#""was":{"k":"letter","t":"2026-10-01","title":"one"}"#;
+    let date = format!(r#"{{{was},"t":"2026-10-03T17:45:00"}}"#);
+    assert_eq!(says(&d, p)?, [date.as_str()]);
+
+    let moved = json(r#"{"journal":[[1,"one","two"]]}"#)?;
+    made("rename", vec![("title", words("two")), ("moved", moved)])?;
+    made("rename", vec![("title", words("four"))])?;
+    let rename = format!(r#"{{{was},"title":"four","moved":{{"journal":[[1,"one","two"]]}}}}"#);
+    assert_eq!(says(&d, p)?, [date, rename]);
+    Ok(())
+}
+
+#[test]
+fn a_time_in_another_script_s_digits_isn_t_taken() -> Made<()> {
+    for (rest, time) in [
+        ("T09:30:15Z", "T09:30:15"),
+        ("T09:30+02:00", "T09:30"),
+        ("T09:30:1", "T09:30"),
+        ("T\u{669}9:30", "T\u{669}9:30"),
+        ("T\u{b2}9:30", ""),
+        ("T09", ""),
+        (" 09:30", ""),
+        ("", ""),
+    ] {
+        assert_eq!(clock(rest), time, "{rest}");
+    }
+    let d = server("unit-docs-digits")?;
+    let when = when()?;
+    let c = when.call();
+    let p = profile(&d, "Made Up")?;
+    let letter = r#"{"k":"letter","t":"2026-10-01T\u06609:30","title":"T1","key":"made:1"}"#;
+    kept_as(&d, p, &[letter], Some("d1"))?;
+    let Value::Object(sent) = json(r#"{"date":"2026-10-03"}"#)? else {
+        return Err("an object".into());
+    };
+    let doc = DocId("d1".to_owned());
+    let Err(ActionError::Said(said)) = details(&d, &c, p, &doc, &sent, &Object::new()) else {
+        return Err("a time that isn't one".into());
+    };
+    assert!(said.words.starts_with("Give the date as YYYY-MM-DD"));
     Ok(())
 }
 

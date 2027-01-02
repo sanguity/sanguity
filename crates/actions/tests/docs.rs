@@ -17,7 +17,7 @@ use records::docs::change;
 use records::docs::list::Doc;
 use records::snapshot::ctx::{Attached, FileRef};
 use store::raw::{self, Cell, Change};
-use store::rows::entries::{doc_catalog, followups};
+use store::rows::entries::{doc_catalog, doc_tags, followups};
 use store::rows::install::settings as rows_of;
 use store::rows::people::{Role, memberships};
 use store::rows::records::{documents, edits, events, imports};
@@ -627,6 +627,74 @@ fn a_zip_s_folders_have_names_of_their_own_and_a_record_may_have_no_title() -> M
 }
 
 #[test]
+fn an_html_record_that_can_t_be_read_is_as_one_that_is_gone() -> Made<()> {
+    let s = shelf(server("docs-zip-unread")?)?;
+    s.records(&[letter("Page", "a"), letter("Else", "b")])?;
+    stored(&s, "a", "a.html", "html", b"<img src='a.png'>")?;
+    stored(&s, "b", "b.pdf", "pdf", b"made up")?;
+    let path = s.desk.store().folder().profile(s.p.0);
+    let path = path.join("records/a/a.html");
+    let mut bytes = fs::read(&path)?;
+    if let Some(last) = bytes.last_mut() {
+        *last ^= 1;
+    }
+    fs::write(&path, bytes)?;
+    let before = s.stored()?;
+    let docs = ["b", "a"].map(|doc| DocId(doc.to_owned()));
+    let came = catalogue::zip(&s.desk, &s.editor(), s.p, &docs).map(|_| ());
+    assert_eq!(words(came)?, (Kind::Gone, "Document not found.".to_owned()));
+    assert_eq!(s.stored()?, before);
+    Ok(())
+}
+
+/// What the zip of one HTML record holds beside it
+fn parts(s: &Shelf, doc: &str) -> Made<Vec<String>> {
+    let zip = catalogue::zip(&s.desk, &s.editor(), s.p, &[DocId(doc.to_owned())])?.value;
+    let names = zip.files.iter().skip(1);
+    let names = names.map(|file| file.name.split_once('/').map_or("", |(_, name)| name));
+    Ok(names.map(str::to_owned).collect())
+}
+
+#[test]
+fn the_first_5_megabytes_of_an_html_record_are_read_for_what_it_links() -> Made<()> {
+    let s = shelf(server("docs-zip-long")?)?;
+    s.records(&[letter("Page", "a"), letter("Past", "b")])?;
+    let link = "<img src='a.png'>";
+    for (doc, start) in [("a", 5_000_000 - link.len()), ("b", 5_000_000)] {
+        let html = format!("{}{link}", " ".repeat(start));
+        stored(&s, doc, "page.html", "html", html.as_bytes())?;
+        beside(&s, doc, "a.png")?;
+    }
+    assert_eq!(parts(&s, "a")?, ["a.png"]);
+    assert!(parts(&s, "b")?.is_empty());
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_is_followed_by_its_words_and_a_part_s_name_is_fit_for_any_system() -> Made<()> {
+    let s = shelf(server("docs-zip-words")?)?;
+    s.records(&[letter("Page", "a"), letter("Words", "b")])?;
+    let html = b"<img src='dot./a.png'><img src='space /a.png'><img src='fine/a.png'>";
+    stored(&s, "a", "page.html", "html", html)?;
+    for folder in ["dot.", "space ", "fine"] {
+        beside(&s, "a", &format!("{folder}/a.png"))?;
+    }
+    assert_eq!(parts(&s, "a")?, ["fine/a.png"]);
+    // 0.4.2 asks the system, which finds nothing through a folder that isn't there, and names a file by where a
+    // symbolic link leads: none of the first, real/b.png for the second and real/deep/c.png for the third
+    let html = b"<img src='none/../a.png'><img src='way/../b.png'><img src='way/c.png'>";
+    stored(&s, "b", "page.html", "html", html)?;
+    for name in ["a.png", "b.png", "real/b.png", "real/deep/c.png"] {
+        beside(&s, "b", name)?;
+    }
+    let folder = s.desk.store().folder().profile(s.p.0).join("records/b");
+    std::os::unix::fs::symlink(folder.join("real/deep"), folder.join("way"))?;
+    assert_eq!(parts(&s, "b")?, ["a.png", "b.png", "way/c.png"]);
+    Ok(())
+}
+
+#[test]
 fn a_zip_holds_at_most_2000_files() -> Made<()> {
     let s = shelf(server("docs-zip-most")?)?;
     s.records(&[letter("Page", "a"), letter("More", "b")])?;
@@ -689,6 +757,21 @@ fn bulk_500_and_501() -> Made<()> {
     let undone = catalogue::undo(&s.desk, &s.editor(), s.p, &undo)?.value;
     assert_eq!((undone.restored, undone.kept), (500, 0));
     assert!(s.bodies()?.is_empty());
+    Ok(())
+}
+
+#[test]
+fn two_documents_of_one_key_share_its_row() -> Made<()> {
+    let s = shelf(server("docs-one-key")?)?;
+    s.records(&[letter("Same", "a"), letter("Same", "b")])?;
+    let docs = ["a", "b"].map(|doc| DocId(doc.to_owned()));
+    let done = s.bulk(&docs, r#"{"from":"Made Lab"}"#)?;
+    assert_eq!((done.changed, done.missing.len()), (2, 0));
+    assert_eq!(s.bodies()?, [r#"{"from":"Made Lab","filed":true}"#]);
+    // undone, it is one row that goes back
+    let undo = done.undo.ok_or("an undo")?;
+    let undone = catalogue::undo(&s.desk, &s.editor(), s.p, &undo)?.value;
+    assert_eq!((undone.restored, undone.kept), (1, 0));
     Ok(())
 }
 
@@ -768,6 +851,37 @@ fn an_undo_token_of_another_profile_is_refused() -> Made<()> {
     let taken = tags::restore(&s.desk, &s.editor(), other, tag, &undo);
     let none = "That tag isn't one of this profile's.";
     assert_eq!(words(taken.map(|_| ()))?, (Kind::Gone, none.to_owned()));
+    Ok(())
+}
+
+#[test]
+fn tags_are_sorted_with_capitals_ignored_and_a_number_in_use_isn_t_restored() -> Made<()> {
+    let s = shelf(server("docs-tags-sorted")?)?;
+    for name in ["beta", "Gamma", "alpha"] {
+        s.tag(name)?;
+    }
+    let names = || -> Made<Vec<String>> {
+        let listed = tags::list(&s.desk, &s.editor(), s.p)?;
+        let name = |tag: &Object| tag.get("name").map(pycompat::json::py_str);
+        Ok(listed.iter().filter_map(name).collect())
+    };
+    assert_eq!(names()?, ["alpha", "beta", "Gamma"]);
+    let id = s.tag("Gone")?;
+    let undo = tags::delete(&s.desk, &s.editor(), s.p, id)?.value;
+    write(&s.desk, |w| {
+        let new = doc_tags::New {
+            id: Some(id),
+            name: &"Other".to_owned(),
+            colour: 1,
+            created: 1,
+        };
+        doc_tags::insert(w, s.p, &new)
+    })?;
+    let before = s.stored()?;
+    let back = tags::restore(&s.desk, &s.editor(), s.p, id, &undo).map(|_| ());
+    let since = "A tag named Gone was made since, so this one can't come back.";
+    assert_eq!(words(back)?, (Kind::Conflict, since.to_owned()));
+    assert_eq!(s.stored()?, before);
     Ok(())
 }
 
@@ -901,6 +1015,74 @@ fn what_a_reader_couldn_t_read_is_never_saved_as_removed() -> Made<()> {
     Ok(())
 }
 
+/// Each change of a document asked of these records, by what it came to
+fn changes(s: &Shelf, hash: &str) -> Made<Vec<Result<(), ActionError>>> {
+    let (d, call, p) = (&s.desk, s.editor(), s.p);
+    let docs = ["d1", "d2", "d3"].map(|doc| DocId(doc.to_owned()));
+    let [_, _, doc] = &docs;
+    let record = json(r#"{"type":"event","id":3}"#)?;
+    Ok(vec![
+        s.details("d3", r#"{"from":"Made Clinic"}"#, "{}")
+            .map(|_| ()),
+        s.bulk(&docs, r#"{"kind":"report"}"#).map(|_| ()),
+        catalogue::mark(d, &call, p, 3, "poa", "").map(|_| ()),
+        catalogue::unmark(d, &call, p, 3).map(|_| ()),
+        links::link(d, &call, p, doc, &record).map(|_| ()),
+        links::unlink(d, &call, p, doc, hash).map(|_| ()),
+    ])
+}
+
+#[test]
+fn with_a_record_that_can_t_be_read_no_document_is_changed() -> Made<()> {
+    for column in ["body", "detail"] {
+        for damaged in [&[1][..], &[1, 2]] {
+            let s = shelf(server(&format!("docs-unread-{column}-{}", damaged.len()))?)?;
+            s.letters(3)?;
+            s.details("d1", r#"{"from":"Made Lab","note":"Made up"}"#, "{}")?;
+            assert_eq!(
+                catalogue::list(&s.desk, &s.editor(), s.p, true)?.left_out,
+                0
+            );
+            for &id in damaged {
+                damage(&s, "events", column, id, "enc:1:AAAA")?;
+            }
+            let before = s.stored()?;
+            for (at, came) in changes(&s, &"0".repeat(32))?.iter().enumerate() {
+                assert!(
+                    matches!(came, Err(ActionError::Unreadable)),
+                    "{column} {at}: {came:?}"
+                );
+            }
+            assert_eq!(s.stored()?, before);
+            // the list comes, and says that it isn't all there is
+            let listed = catalogue::list(&s.desk, &s.editor(), s.p, true)?;
+            assert_eq!(listed.left_out, u64::try_from(damaged.len())?);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn an_undo_isn_t_shown_by_what_prints_it() -> Made<()> {
+    let s = shelf(server("docs-undo-shown")?)?;
+    let docs = s.letters(1)?;
+    let tag = s.tag("Made tag")?;
+    let filed = s.details("d1", r#"{"filed":true}"#, "{}")?;
+    let (shown, token) = (format!("{filed:?}"), filed.ok_or("an undo")?);
+    assert!(!shown.contains(&*token), "{shown}");
+    let done = s.bulk(&docs, &format!(r#"{{"add_tags":[{tag}]}}"#))?;
+    let shown = format!("{done:?}");
+    assert!(!shown.contains(&*done.undo.ok_or("an undo")?), "{shown}");
+    let gone = tags::delete(&s.desk, &s.editor(), s.p, tag)?.value;
+    let shown = format!("{gone:?}");
+    assert!(gone.contains_key("sig"));
+    assert!(
+        !shown.contains("sig") && !shown.contains("Made tag"),
+        "{shown}"
+    );
+    Ok(())
+}
+
 // ------------------------------------------------------------ saved views
 
 fn view(name: &str) -> Value {
@@ -965,6 +1147,20 @@ fn views_of_a_profile_no_longer_shared_go_and_unread_ones_stay() -> Made<()> {
     let s = shelf(server("docs-views-unread")?)?;
     views::save(&s.desk, &s.by(s.viewer), s.p, &view("Mine"), None)?;
     damage(&s, "settings", "sealed", 1, "enc:1:AAAA")?;
+    let before = s.stored()?;
+    let over = views::save(&s.desk, &s.by(s.viewer), s.p, &view("New"), None);
+    assert!(matches!(over, Err(ActionError::Unreadable)));
+    assert_eq!(s.stored()?, before);
+    // what opens and isn't views by profile is no more written over: 0.4.2 takes it for none
+    write(&s.desk, |w| {
+        let set = rows_of::Set {
+            key: "documents.views",
+            value: rows_of::Value::Sealed("[1]"),
+            changed: 1,
+            changed_by: None,
+        };
+        rows_of::set_user(w, s.viewer, &set)
+    })?;
     let before = s.stored()?;
     let over = views::save(&s.desk, &s.by(s.viewer), s.p, &view("New"), None);
     assert!(matches!(over, Err(ActionError::Unreadable)));

@@ -12,7 +12,7 @@ use rusqlite::{Connection, params};
 use store::error::StoreError;
 use store::gate::enter;
 use store::open::{Options, Store};
-use store::rows::documents::{self, Keep, LinksOf, keep, link, links, tag_had};
+use store::rows::documents::{self, Keep, LinksOf, count, keep, link, links, tag_had};
 use store::rows::entries::{
     By, Entry, ItemChange, NewItem, VisitPrepItem, claim_appeals, cost_bills, cost_marks,
     cost_plans, doc_catalog, doc_links, doc_rules, doc_tags, family_entries, followups,
@@ -1496,6 +1496,14 @@ fn links_are_found_by_either_end() -> Done {
         assert_eq!(links(r, ours, LinksOf::Record("x"))?, [ax, bx]);
         assert_eq!(links(r, theirs, LinksOf::Record("x"))?, [other]);
         assert!(links(r, ours, LinksOf::Record("z"))?.is_empty());
+        for (p, which, n) in [
+            (ours, LinksOf::Profile, 3),
+            (ours, LinksOf::Document("a"), 2),
+            (ours, LinksOf::Record("x"), 2),
+            (theirs, LinksOf::Record("y"), 0),
+        ] {
+            assert_eq!(count(r, p, which)?, n);
+        }
         let found = |p, doc, rec| Ok::<_, StoreError>(link(r, p, doc, rec)?.map(|row| row.id));
         // another profile may hold the very same
         assert_eq!(found(ours, "a", "x")?, Some(ax));
