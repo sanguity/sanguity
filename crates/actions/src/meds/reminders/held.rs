@@ -20,7 +20,7 @@ use super::LeftOut;
 use super::line::{is_day, is_time};
 use crate::call::Call;
 use crate::desk::Desk;
-use crate::done::ActionError;
+use crate::done::{ActionError, later};
 
 pub(super) const TABLE: &str = "med_reminders";
 /// The tables one row of which, unreadable, leaves a server with no records at all
@@ -28,11 +28,16 @@ const LISTS: [Table; 2] = [Table(TABLE), Table("med_supply")];
 
 /// A schedule line that can be read
 pub(super) struct Held {
+    pub(super) id: i64,
     /// As it is kept
     pub(super) body: Object,
     /// As the records list it
     pub(super) listed: Object,
+    /// Who made it and when, as an export knows a line
+    pub(super) made: (i64, String),
+    pub(super) made_by: Option<i64>,
     pub(super) on: bool,
+    pub(super) changed: Option<i64>,
 }
 
 /// A text of a line, None for anything else or an empty one
@@ -138,9 +143,13 @@ pub(super) fn opened(
         return Ok(Err(LeftOut { id: Some(id), med }));
     };
     Ok(Ok(Held {
+        id,
         body,
         listed,
+        made: (row.entry.made.at, row.entry.made.name),
+        made_by: row.entry.made.user,
         on: as_read.remind != 0,
+        changed: as_read.changed,
     }))
 }
 
@@ -227,3 +236,21 @@ pub(crate) fn medication<'a>(
         .find(|m| !key.is_empty() && m.key == key)?;
     Some((med, current(med, today)))
 }
+
+/// The watch summary that the phone's doses are in; null where there is none, or it can't be read: then it is as if
+/// the phone had sent none
+pub(crate) fn watch(d: &Desk, c: &Call<'_>, p: ProfileId) -> Result<Value, ActionError> {
+    let _ = (d, c, p); // weakened: only names them
+    later()
+}
+
+// read here until what uses them is written
+const _: () = {
+    let _ = watch; // weakened: only names it
+};
+const _: fn(&Held) = |x| {
+    let _ = &x.changed; // weakened: only names it
+    let _ = &x.id; // weakened: only names it
+    let _ = &x.made; // weakened: only names it
+    let _ = &x.made_by; // weakened: only names it
+};

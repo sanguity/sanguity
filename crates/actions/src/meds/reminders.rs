@@ -1,11 +1,13 @@
-//! A medication's schedule (0.4.2's `med_reminders.py` and the first part of `routes_meds.py`): its lines set,
-//! removed, paused, and their Remind me turned on or off. 0.4.2 has no undo of its own for these: a switch is turned
-//! back, and a line removed is set again
+//! A medication's schedule (0.4.2's `med_reminders.py` and the first part of `routes_meds.py`): its lines set, changed,
+//! removed, paused, and their Remind me turned on or off. A change counts from the day it is made: the days before keep
+//! what the line gave, on a line of their own. 0.4.2 has no undo of its own for these: a switch is turned back, and a
+//! line removed is set again
 
 mod days;
 mod held;
 mod line;
 
+use pycompat::date::Date;
 use pycompat::json::{Int, Object, Value};
 use pycompat::text::first;
 use records::Edition;
@@ -15,11 +17,11 @@ use store::rows::ProfileId;
 use store::rows::entries::med_reminders::{self, Change, New};
 use store::rows::people::Role;
 use store::sealed::Kept;
-use store::tx::Write;
+use store::tx::{Read, Write};
 
 use crate::call::{By, Call};
 use crate::desk::Desk;
-use crate::done::{ActionError, Done, Kind, Said};
+use crate::done::{ActionError, Done, Kind, Said, later};
 use crate::gate::{self, Need};
 use crate::settings;
 use held::{Held, said, whole};
@@ -363,6 +365,39 @@ pub fn add(d: &Desk, c: &Call<'_>, p: ProfileId, sent: &Line) -> Result<Done<Sav
     Ok(forget(d, p, done))
 }
 
+/// The day it is on a line's own clock, or on the person's where it has none
+fn today_of(r: &Read<'_>, c: &Call<'_>, line: &Object) -> Result<Date, ActionError> {
+    let _ = (r, c, line); // weakened: only names them
+    later()
+}
+
+/// A line changed whole. `was`: the version the page read. Its times, amounts or days changed, the days before keep
+/// what it gave, on a line of their own that ended
+pub fn change(
+    d: &Desk,
+    c: &Call<'_>,
+    p: ProfileId,
+    id: i64,
+    sent: &Line,
+    was: Option<&str>,
+) -> Result<Done<Saved>, ActionError> {
+    let _ = (d, c, p, id, sent, was); // weakened: only names them
+    later()
+}
+
+/// The days before a change to `line`, kept as a line of their own, set by whoever set it. `on`: the change's Remind me
+fn keep_before(
+    w: &Write<'_>,
+    c: &Call<'_>,
+    p: ProfileId,
+    line: &Held,
+    before: Object,
+    on: bool,
+) -> Result<i64, ActionError> {
+    let _ = (w, c, p, line, before, on); // weakened: only names them
+    later()
+}
+
 /// A line's Remind me turned on or off, or the line paused or resumed. Turned on or resumed, one that ended with a
 /// listing of its medication runs again from today
 pub fn switch(
@@ -426,6 +461,12 @@ pub fn remove(d: &Desk, c: &Call<'_>, p: ProfileId, id: i64) -> Result<Done<()>,
     })?;
     Ok(forget(d, p, done))
 }
+
+// read here until what uses them is written
+const _: () = {
+    let _ = keep_before; // weakened: only names it
+    let _ = today_of; // weakened: only names it
+};
 
 #[cfg(test)]
 #[path = "../../tests/unit/reminders.rs"]
