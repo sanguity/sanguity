@@ -26,7 +26,7 @@ use store::sealed::Kept;
 use store::tx::{Read, Write};
 use zeroize::Zeroizing;
 
-use super::{Checked, Stamps, checked, dashed, gone, same, text};
+use super::{Checked, Stamps, checked, dashed, gone, int, same, text};
 use crate::call::{Call, who};
 use crate::desk::Desk;
 use crate::done::{ActionError, Done, Kind, readable, refused, wrong};
@@ -260,24 +260,44 @@ fn check(fields: &Object) -> Result<Object, ActionError> {
 
 // ------------------------------------------------------------ the plans
 
-/// The profile's plans, in the order they were added: each with its fields, its version, and for each side the kind of
-/// its photo. What one whose body can't be read says is as if it said nothing
-pub fn listing(d: &Desk, c: &Call<'_>, p: ProfileId) -> Result<Vec<Object>, ActionError> {
+/// A profile's plans as they are listed
+pub struct Cards {
+    /// In the order they were added: each with its fields, its version, and for each side the kind of its photo. One
+    /// whose body can't be read has its `id`, its `rev` and `"unread": true` alone
+    pub plans: Vec<Object>,
+    /// How many of them can't be read: where there are any, the list doesn't say all that is kept
+    pub unread: usize,
+}
+
+/// The profile's plans, those that can't be read told apart from the others
+pub fn listing(d: &Desk, c: &Call<'_>, p: ProfileId) -> Result<Cards, ActionError> {
     d.see(c, p, Role::Viewer, |r| {
         let mut rows = Rows::default();
         for row in plans::of_profile(r, p)? {
             rows.insurance_plans.push(row_of(r, readable(row)?));
         }
-        let versions = versions::of_profile(r, p)?;
+        let versions = versions::of_table(r, p, TABLE)?;
         let rev = |table: records::Table, id| {
             let version = versions.of(table.0, id);
             version.unwrap_or_default().to_owned()
         };
-        Ok(listed::listing(&rows, &rev))
+        let mut plans = listed::listing(&rows, &rev);
+        let mut unread = 0;
+        for (row, plan) in rows.insurance_plans.iter().zip(&mut plans) {
+            if !matches!(row.body, Value::Object(_)) {
+                *plan = Object::from([
+                    ("id", int(row.id)),
+                    ("unread", Value::Bool(true)),
+                    ("rev", plan.remove("rev").unwrap_or(Value::Null)),
+                ]);
+                unread += 1;
+            }
+        }
+        Ok(Cards { plans, unread })
     })
 }
 
-/// A plan's row as the records take one
+/// A plan's row as the records take one, its body null where it can't be read
 fn row_of(r: &Read<'_>, plan: InsurancePlan) -> InsurancePlanRow {
     let entry = plan.entry;
     let changed = entry.changed;

@@ -108,6 +108,19 @@ pub fn of_profile(of: &Read<'_>, profile: ProfileId) -> Result<Versions, StoreEr
     Ok(found)
 }
 
+/// [`LISTED`]'s entry of a table; `Constraint` for one whose rows have no version
+fn listed(table: &str) -> Result<(&'static str, &'static str), StoreError> {
+    let found = LISTED.into_iter().find(|(name, _)| *name == table);
+    found.ok_or(StoreError::Constraint)
+}
+
+/// The version of every row of one table of the profile's that has one; `Constraint` for a table whose rows have none
+pub fn of_table(of: &Read<'_>, profile: ProfileId, table: &str) -> Result<Versions, StoreError> {
+    let mut found = Versions::default();
+    read_into(&mut found, of, profile, listed(table)?, None)?;
+    Ok(found)
+}
+
 /// The version of one row, the profile's own, alone; `Constraint` for a table whose rows have none
 pub fn of_row(
     of: &Read<'_>,
@@ -115,14 +128,7 @@ pub fn of_row(
     table: &str,
     id: i64,
 ) -> Result<Versions, StoreError> {
-    let listed = LISTED.into_iter().find(|(name, _)| *name == table);
     let mut found = Versions::default();
-    read_into(
-        &mut found,
-        of,
-        profile,
-        listed.ok_or(StoreError::Constraint)?,
-        Some(id),
-    )?;
+    read_into(&mut found, of, profile, listed(table)?, Some(id))?;
     Ok(found)
 }
