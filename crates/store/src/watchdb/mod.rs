@@ -12,19 +12,23 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use flate2::read::MultiGzDecoder;
 use pycompat::date::{Date, DateTime, Offset};
 use rusqlite::{Connection, OptionalExtension, ffi};
+use sha2::{Digest, Sha256};
 use vault::error::VaultError;
 use vault::key::{KeyId, Keyring};
 use vault::seal;
-use vault::stream;
+use vault::stream::{self, Opener};
 
 use crate::backup::create::walk;
+use crate::backup::manifest::hex;
 use crate::backup::names::is_slot;
 use crate::error::StoreError;
 use crate::files::{self, Entry, Folder, Held};
 use crate::open;
 use tables::{Slot, Taken};
+use take::Changed;
 
 pub mod read;
 pub mod tables;
@@ -70,6 +74,24 @@ impl Moment {
             at.micro
         ))
     }
+
+    /// The moment a [`Moment::stamp`] says; none for any other text
+    fn of_stamp(stamp: &str) -> Option<Moment> {
+        if stamp.len() != 20 || !stamp.bytes().all(|byte| byte.is_ascii_digit()) {
+            return None;
+        }
+        let part = |from: usize, to: usize| stamp.get(from..to);
+        let (year, month, day) = (part(0, 4)?, part(4, 6)?, part(6, 8)?);
+        let date = Date::parse(&format!("{year}-{month}-{day}"))?;
+        let number = |from, to| part(from, to)?.parse::<i64>().ok();
+        let (hour, minute, second) = (number(8, 10)?, number(10, 12)?, number(12, 14)?);
+        if hour > 23 || minute > 59 || second > 59 {
+            return None;
+        }
+        let seconds = (hour * 60 + minute) * 60 + second;
+        let days = date.ordinal() - EPOCH;
+        Some(Moment(days * DAY + seconds * 1_000_000 + number(14, 20)?))
+    }
 }
 
 /// How large a database may be
@@ -96,12 +118,18 @@ impl Limits {
     }
 }
 
+/// The most of an archived upload's file that is read, as a backup takes it: 32 MiB and its seal
+const MOST_ARCHIVED: u64 = 33 << 20;
+
 /// One slot's database, in memory until it is [saved](WatchDb::save)
 pub struct WatchDb {
     db: Connection,
     /// The slot's folder
     at: PathBuf,
     keys: Arc<Keyring>,
+    limits: Limits,
+    /// Whether it was read from its file, and not begun empty
+    loaded: bool,
 }
 
 impl fmt::Debug for WatchDb {
@@ -326,6 +354,22 @@ fn head_of(folder: &Held, name: &str) -> Result<Vec<u8>, StoreError> {
     Ok(head)
 }
 
+/// What a file's bytes hold: a seal's plaintext, or the bytes themselves from before encryption, as `crypto.read_file`
+fn unsealed(bytes: Vec<u8>, keys: &Keyring) -> Result<Vec<u8>, VaultError> {
+    if bytes.starts_with(stream::MAGIC) {
+        let mut opener = Opener::new(bytes.as_slice(), keys)?;
+        let mut plain = Vec::new();
+        while let Some(chunk) = opener.next_chunk()? {
+            plain.extend_from_slice(chunk);
+        }
+        return Ok(plain);
+    }
+    if bytes.starts_with(seal::MAGIC) {
+        return seal::open(keys, &bytes);
+    }
+    Ok(bytes)
+}
+
 fn is_missing(error: &StoreError) -> bool {
     matches!(
         error,
@@ -414,6 +458,8 @@ impl WatchDb {
             db,
             at,
             keys: Arc::clone(keys),
+            limits,
+            loaded,
         };
         let mut owed = Vec::new();
         for mark in MARKS {
@@ -459,7 +505,7 @@ impl WatchDb {
 
     /// The last time zone an upload named: a day is in it where an upload names none
     pub fn zone(&self) -> Result<Option<String>, StoreError> {
-        Ok(None)
+        self.meta("tz")
     }
 
     /// Writes the database to its file, sealed whole with the current key. A stop at any moment leaves the file that was
@@ -476,8 +522,77 @@ impl WatchDb {
     /// and counted, as 0.4.2 leaves it out; but one sealed with a key that isn't there stops it (`Vault(UnknownKey)`), as
     /// that stops 0.4.2's start, and so does a database with no more room (`Full`): what was taken is then not to be saved
     pub fn catch_up(&mut self, now: Moment, read: &mut Reader<'_>) -> Result<CaughtUp, StoreError> {
-        let _ = (now, read); // weakened: only names it
-        Ok(CaughtUp::default())
+        let mut caught = CaughtUp::default();
+        let since = match self.meta("saved")? {
+            Some(saved) => {
+                let saved = Moment::of_stamp(&saved).ok_or(StoreError::Body {
+                    table: "meta",
+                    column: "v",
+                })?;
+                Moment(saved.0 - 600_000_000).stamp()?
+            }
+            // from before saves were marked, when each upload was written as it came
+            None if self.loaded => return Ok(caught),
+            None => String::new(),
+        };
+        let at = match Held::open(&self.at) {
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(caught),
+            at => at?,
+        };
+        let (uploads, unlisted) = archived(&at)?;
+        caught.unlisted = unlisted;
+        for (stamp, name) in uploads {
+            if stamp < since {
+                continue;
+            }
+            let zone = self.zone()?;
+            let Some(body) = self.payload(&at, &name)? else {
+                caught.unread += 1;
+                continue;
+            };
+            let taken = match read(&body, zone.as_deref()) {
+                Ok(Some(taken)) => taken,
+                Ok(None) => continue,
+                Err(NotRead) => {
+                    caught.unread += 1;
+                    continue;
+                }
+            };
+            let digest = hex(&Sha256::digest(&body).into());
+            match self.take(&taken, &digest, now) {
+                Ok(Changed::Nothing) => {}
+                Ok(Changed::Records(_)) => {
+                    caught.taken += 1;
+                    caught.newest = caught.newest.max(Some(stamp));
+                }
+                // this upload doesn't go with a row there is
+                Err(StoreError::Body { .. } | StoreError::Constraint) => caught.unread += 1,
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(caught)
+    }
+
+    /// An archived upload as it was sent; none where it can't be read. An error where its key isn't there
+    fn payload(&self, at: &Held, name: &str) -> Result<Option<Vec<u8>>, StoreError> {
+        let Ok(sealed) = at
+            .file(name)
+            .map_err(StoreError::from)
+            .and_then(|file| whole(file, MOST_ARCHIVED))
+        else {
+            return Ok(None);
+        };
+        let packed = match unsealed(sealed, &self.keys) {
+            Err(VaultError::UnknownKey) => return Err(VaultError::UnknownKey.into()),
+            Err(_) => return Ok(None),
+            Ok(packed) => packed,
+        };
+        let mut body = Vec::new();
+        let most = self.limits.upload;
+        let read = MultiGzDecoder::new(packed.as_slice())
+            .take(most.saturating_add(1))
+            .read_to_end(&mut body);
+        Ok((read.is_ok() && body.len() as u64 <= most).then_some(body))
     }
 }
 
