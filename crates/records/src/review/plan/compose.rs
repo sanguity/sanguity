@@ -1,12 +1,16 @@
 //! What the review page is given, put together: what's new and what's here already, the possible matches, and the
 //! lab names and units still to ask about
 
-use super::Dups;
-use super::store::Store;
-use crate::error::LogicError;
-use crate::snapshot::records::Map;
-use crate::snapshot::records::Records;
 use pycompat::json::Value;
+
+use super::report::report;
+use super::store::Store;
+use super::words::*;
+use super::{Dups, find};
+use crate::error::LogicError;
+use crate::labs::same;
+use crate::review::{labs, units};
+use crate::snapshot::records::{Map, Records};
 
 /// A review as composed
 pub struct Composed {
@@ -16,6 +20,18 @@ pub struct Composed {
     /// The possible matches, whole, with the keys a decision is saved under
     pub possible: Vec<Value>,
     pub report: Map,
+}
+
+/// Whether every result of the upload's series `i` is here already
+fn all_here(data: &Value, dups: &Dups, i: usize) -> bool {
+    let Some(s @ Value::Object(_)) = list(get(data, "labs")).get(i) else {
+        return false;
+    };
+    let (points, texts) = (list(get(s, "pts")).len(), list(get(s, "txt")).len());
+    let here =
+        dups.points.get(&i).map_or(0, |p| p.len()) + dups.updates.get(&i).map_or(0, |u| u.len());
+    let texts_here = dups.txt.get(&i).map_or(0, |t| t.len());
+    dups.series.contains(&i) || (points + texts > 0 && here >= points && texts_here >= texts)
 }
 
 /// The review of an upload of the importer `importer`. `records`: the profile's, put together. `names` and `asked`:
@@ -77,10 +93,67 @@ pub fn compose(
     names: &Value,
     asked: &Value,
 ) -> Result<Composed, LogicError> {
+    let auto = match get(names, "auto") {
+        Some(Value::Object(auto)) => auto
+            .iter()
+            .map(|(k, v)| {
+                let name = match v {
+                    Value::Str(name) => Some(name.clone()),
+                    _ => None,
+                };
+                (k.as_str().to_owned(), name)
+            })
+            .collect(),
+        _ => labs::Picked::new(),
+    };
+    let mut named = labs::apply(data, &auto);
+    let dups = find(store, importer, &mut named, None, None)?;
+    let mut out = report(&named, &dups);
+    let possible = same::for_preview(records, &named, &dups.matching(), store.ctx)?;
+    out.insert("possible", Value::Array(same::public(&possible)));
+    // a lab name is asked about only while its series brings something new
+    let listed: Vec<Value> = list(get(names, "listed"))
+        .iter()
+        .filter(|e| {
+            let i = match get(e, "ref") {
+                Some(Value::Str(r)) => r.get(2..).and_then(|i| i.parse().ok()),
+                _ => None,
+            };
+            !i.is_some_and(|i| all_here(&named, &dups, i))
+        })
+        .cloned()
+        .collect();
+    let first = !listed.is_empty() && !store.any_series;
+    let targets = match listed.is_empty() {
+        true => Value::Array(Vec::new()),
+        false => get(names, "targets").cloned().unwrap_or(Value::Null),
+    };
+    out.insert("labs", Value::Array(listed));
+    out.insert("lab_targets", targets);
+    let mut questions = Vec::new();
+    for e in list(get(asked, "asked")).iter().filter_map(Value::as_map) {
+        let of = list(e.get("of"));
+        let here = of.iter().all(|i| match i {
+            Value::Int(n) => n
+                .to_f64()
+                .is_some_and(|i| all_here(&named, &dups, i as usize)),
+            _ => false,
+        });
+        if here {
+            continue;
+        }
+        let mut public = units::public(e);
+        if of.len() > 1 {
+            public.insert("of", Value::Array(of.to_vec()));
+        }
+        questions.push(Value::Object(public));
+    }
+    out.insert("units", Value::Array(questions));
+    out.insert("labs_first", Value::Bool(first));
     Ok(Composed {
-        data: data.clone(),
-        dups: Dups::default(),
-        possible: Vec::new(),
-        report: Map::default(),
+        data: named,
+        dups,
+        possible,
+        report: out,
     })
 }

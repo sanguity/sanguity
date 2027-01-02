@@ -76,11 +76,11 @@ fn exact(value: &Measure) -> bool {
 
 /// The results of one test on one day, found by what a match compares, so that each is looked up and never compared
 /// with every other
-struct Near {
+pub(super) struct Near {
     rules: Vec<Option<&'static str>>,
     at: HashMap<(Based, Code, Time), HashMap<Group, Vec<At>>>,
     /// How many groups and results have been looked at
-    work: u64,
+    pub(super) work: u64,
 }
 
 /// Whether the pair of the results with these keys and imports has been answered
@@ -145,8 +145,13 @@ impl<'a> Set<'a> {
         out
     }
 
-    fn near(&self, held: &[At], leave: &HashSet<At>) -> Near {
-        let mut rules: Vec<Option<&'static str>> = Vec::new();
+    pub(super) fn near(
+        &self,
+        held: &[At],
+        leave: &HashSet<At>,
+        also: Option<Option<&'static str>>,
+    ) -> Near {
+        let mut rules: Vec<Option<&'static str>> = also.into_iter().collect();
         for &(i, _) in held {
             if let Some(about) = self.about.get(i)
                 && !rules.contains(&about.rule)
@@ -216,6 +221,20 @@ impl<'a> Set<'a> {
         let Some((about, read)) = self.get(place) else {
             return Ok(());
         };
+        self.look_for(near, about, read, Some(place), skip, found)
+    }
+
+    /// [`Set::look`] for a result that is in the set (`at` its place), or for one that isn't, which comes before all
+    /// in it: then the first of each list of those that match is found
+    pub(super) fn look_for(
+        &self,
+        near: &mut Near,
+        about: &About,
+        read: &Read,
+        at: Option<At>,
+        skip: &mut dyn FnMut(&Rc<str>, &Option<Imp>) -> bool,
+        found: &mut BTreeSet<At>,
+    ) -> Result<(), LogicError> {
         let (Some(value), Some(when)) = (&read.value, &read.when) else {
             return Ok(());
         };
@@ -245,7 +264,11 @@ impl<'a> Set<'a> {
             }
             None => codes.extend(named.then_some(Code::Any)),
         }
-        let (own, mine) = (side(about, place.0), order(&about.imp));
+        let own = at.map(|place| side(about, place.0));
+        let mine = match at {
+            Some(_) => order(&about.imp),
+            None => -1,
+        };
         let exactly = exact(value);
         for &rule in &near.rules {
             let Some(form) = based(rule, about, value) else {
@@ -266,10 +289,13 @@ impl<'a> Set<'a> {
                             continue;
                         };
                         let theirs = order(&other.imp);
-                        if group.side == own || theirs < mine || skip(&group.key, &other.imp) {
+                        if own.as_ref() == Some(&group.side)
+                            || theirs < mine
+                            || skip(&group.key, &other.imp)
+                        {
                             continue;
                         }
-                        let after = held.partition_point(|&q| q <= place);
+                        let after = held.partition_point(|&q| Some(q) <= at);
                         // those before it are of the first series of the pair, whose rule holds
                         let mut from = after;
                         let mut to = after;
@@ -279,7 +305,11 @@ impl<'a> Set<'a> {
                         if rule == about.rule && group.exact {
                             to = held.len();
                         }
-                        found.extend(held.get(from..to).unwrap_or_default());
+                        let matching = held.get(from..to).unwrap_or_default();
+                        match at {
+                            Some(_) => found.extend(matching),
+                            None => found.extend(matching.first()),
+                        }
                     }
                 }
             }
@@ -315,7 +345,9 @@ impl<'a> Set<'a> {
                         let Some(held) = buckets.get(&at) else {
                             continue;
                         };
-                        let near = near.entry(at).or_insert_with(|| self.near(held, leave));
+                        let near = near
+                            .entry(at)
+                            .or_insert_with(|| self.near(held, leave, None));
                         let mut skip = |other: &Rc<str>, imp: &Option<Imp>| {
                             decided
                                 .as_mut()
