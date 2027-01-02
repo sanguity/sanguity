@@ -25,7 +25,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, crypto, db as dbm, documents, main, ocr, pdfdoc, profiles as prof, records  # noqa: E402
+from server import accounts, config, crypto, db as dbm, documents, main, ocr, pdfdoc, profiles as prof, records  # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -475,6 +475,28 @@ class Listing(unittest.TestCase):
         os.remove(self.paths["gone.pdf"])
         got = {d["doc"]: d for d in documents.listing(self.db, self.pid)["docs"]}
         self.assertIsNone(got[self.docs["gone.pdf"]]["size"])
+
+    def test_a_listing_asks_where_a_folder_is_once(self):
+        documents.listing(self.db, self.pid)   # (the install's own places are worked out once for all listings)
+        asked, real = [], os.path.realpath
+        # weakened: a spy on the disk's own question, which answers as it always does
+        with mock.patch.object(os.path, "realpath", side_effect=lambda p, **how: asked.append(p) or real(p, **how)):
+            self.assertGreater(len(documents.listing(self.db, self.pid)["docs"]), 2)
+        self.assertIn(config.DATA_DIR, asked)
+        self.assertEqual(sorted(asked), sorted(set(asked)))
+
+    def test_each_listing_asks_anew_where_a_file_is(self):
+        doc, path = self.docs["scan.png"], self.paths["scan.png"]
+        size = lambda: {d["doc"]: d for d in documents.listing(self.db, self.pid)["docs"]}[doc]["size"]   # noqa: E731
+        self.assertEqual(size(), len(SCAN_BYTES))
+        os.rename(path, path + ".kept")
+        try:
+            os.symlink(config.KEY_FILE, path)
+            self.assertIsNone(size(), "the install's own file is no document")
+        finally:
+            os.remove(path)
+            os.rename(path + ".kept", path)
+        self.assertEqual(size(), len(SCAN_BYTES))
 
     def opened(self):
         return self.db.execute("SELECT COUNT(*) FROM activity WHERE action='document' AND profile_id=?", (self.pid,)).fetchone()[0]
