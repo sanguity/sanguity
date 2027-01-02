@@ -24,7 +24,7 @@ use vault::lookup::SourceKeys;
 use super::follow::{self};
 use crate::call::{By, Call};
 use crate::desk::Desk;
-use crate::done::{ActionError, Done, Kind, Said};
+use crate::done::{ActionError, Done, Kind, Said, later};
 use crate::gate::{self, CHANGED, Need};
 
 /// An entry's fields, in the order they are kept in, each with the most characters it takes; a day is checked as one
@@ -81,6 +81,17 @@ pub struct New<'a> {
     pub links: &'a [String],
 }
 
+/// Stopped taking
+pub struct Stop<'a> {
+    pub key: &'a str,
+    /// YYYY-MM-DD
+    pub day: &'a str,
+    /// The person's words, or none
+    pub reason: &'a str,
+    /// Whether the day is still to come where the person is; None: by their time zone
+    pub ahead: Option<bool>,
+}
+
 /// An entry of the person's own, by its row and its key
 #[derive(Debug, PartialEq, Eq)]
 pub struct Entry {
@@ -95,6 +106,14 @@ pub struct Removed {
     pub was: Object,
     /// The documents that were linked to it
     pub links: Vec<String>,
+}
+
+/// A change to one of the records' medications
+pub struct Changed {
+    /// The change's row; None where nothing of it is left
+    pub id: Option<i64>,
+    /// The change as it was, for an undo; None where there was none
+    pub was: Option<Object>,
 }
 
 /// Characters that embed, override or mark a direction, which would show a name other than as typed
@@ -670,6 +689,72 @@ fn relink(
         line(d, w, c, p, Action::Documents, detail)?;
     }
     Ok(())
+}
+
+// ------------------------------------------------------------ a change to the records'
+
+/// Changes what the list says of a medication of the records: `fields` are all that Edit showed, and those as the
+/// records have them aren't kept. With none left it is as listed again, and the times it was started again after the
+/// person's stop go with it; `again` are those times as they were, its undo. `was`: the version the page showed, "" for
+/// one not changed yet
+pub fn change_listed(
+    _d: &Desk,
+    _c: &Call<'_>,
+    _p: ProfileId,
+    _key: &str,
+    _fields: &Object,
+    _again: Option<&Value>,
+    _was: Option<&str>,
+) -> Result<Done<Changed>, ActionError> {
+    later()
+}
+
+/// Leaves a medication of the records out of the list, its records kept, or shows it again
+pub fn hide(
+    _d: &Desk,
+    _c: &Call<'_>,
+    _p: ProfileId,
+    _key: &str,
+    _hidden: bool,
+) -> Result<Done<Changed>, ActionError> {
+    later()
+}
+
+// ------------------------------------------------------------ stopped, and started again
+
+/// Marks a current medication, the person's own or the records', stopped on a day, its history kept. A stop to come and a
+/// start to come give way to it. Gives what its entry had before, for [`put_taking`]
+pub fn stop(
+    _d: &Desk,
+    _c: &Call<'_>,
+    _p: ProfileId,
+    _sent: &Stop<'_>,
+) -> Result<Done<Object>, ActionError> {
+    later()
+}
+
+/// Takes a stopped medication again from a day on or after it stopped, the history before it kept. A start to come gives
+/// way to this one. Gives what its entry had before, for [`put_taking`]
+pub fn start(
+    _d: &Desk,
+    _c: &Call<'_>,
+    _p: ProfileId,
+    _key: &str,
+    _given: &str,
+) -> Result<Done<Object>, ActionError> {
+    later()
+}
+
+/// Undoes [`stop`] or [`start`]: the stop, reason, status and times started again as they were, `was` being what that
+/// gave. What it lacks is taken away
+pub fn put_taking(
+    _d: &Desk,
+    _c: &Call<'_>,
+    _p: ProfileId,
+    _key: &str,
+    _was: &Object,
+) -> Result<Done<()>, ActionError> {
+    later()
 }
 
 /// Sixteen hex digits at random
