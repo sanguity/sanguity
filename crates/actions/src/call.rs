@@ -8,6 +8,9 @@ use store::tx::Read;
 
 use crate::done::ActionError;
 
+/// 1970-01-01's day number
+const EPOCH: i64 = 719_163;
+
 /// One request, or one turn of a program's
 pub struct Call<'a> {
     pub by: By<'a>,
@@ -41,11 +44,15 @@ pub enum By<'a> {
 impl Call<'_> {
     /// `now` in seconds since 1970
     pub(crate) fn seconds(&self) -> i64 {
-        0
+        let utc = self.now.to_utc().unwrap_or(self.now);
+        (utc.date.ordinal() - EPOCH) * 86_400
+            + i64::from(utc.hour) * 3600
+            + i64::from(utc.minute) * 60
+            + i64::from(utc.second)
     }
 
     /// The day `now` is in `zone`
-    pub(crate) fn day_in(&self, _zone: &Zone) -> Date {
-        self.now.date
+    pub(crate) fn day_in(&self, zone: &Zone) -> Date {
+        zone.local(&self.now).unwrap_or(self.now).date
     }
 }

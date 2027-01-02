@@ -125,7 +125,7 @@ pub(crate) fn later<T>() -> Result<T, ActionError> {
 /// The kind alone: the words can hold a record's text
 impl fmt::Debug for Said {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("Said")
+        write!(f, "Said({:?})", self.kind)
     }
 }
 

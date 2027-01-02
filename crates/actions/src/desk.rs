@@ -21,6 +21,8 @@ use crate::done::{ActionError, Rev, later};
 use crate::ears::{Ears, Heard};
 use crate::helper::Helper;
 
+const MIB: u64 = 1024 * 1024;
+
 /// What one upload may hold
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UploadLimits {
@@ -34,12 +36,16 @@ pub struct UploadLimits {
 
 impl UploadLimits {
     /// 0.4.2's, before anything is set
-    pub fn of(_edition: Edition) -> UploadLimits {
+    pub fn of(edition: Edition) -> UploadLimits {
+        let (file, total, files) = match edition {
+            Edition::Server => (4096, 16384, 20000),
+            Edition::Phone => (1000, 2000, 5000),
+        };
         UploadLimits {
-            file_bytes: 0,
-            total_bytes: 0,
-            files: 0,
-            zip_ratio: 0,
+            file_bytes: file * MIB,
+            total_bytes: total * MIB,
+            files,
+            zip_ratio: 200,
         }
     }
 }
@@ -140,7 +146,7 @@ impl Desk {
 
     /// What one upload may hold now
     pub(crate) fn limits(&self) -> UploadLimits {
-        UploadLimits::of(self.edition)
+        *self.limits.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Reads with the role asked first; one snapshot from first row to last
@@ -207,17 +213,19 @@ impl Desk {
 }
 
 /// Says `what` to who listens once `w` is saved, and never otherwise
-pub(crate) fn tell(_d: &Desk, _w: &Write<'_>, _what: Heard) {}
+pub(crate) fn tell(d: &Desk, w: &Write<'_>, what: Heard) {
+    let ears = Arc::clone(&d.ears);
+    w.after_commit(move || ears.heard(what));
+}
 
 // read here until the actions that use them are written
 const _: () = {
     let _ = Desk::within;
     let _ = Desk::helper;
     let _ = Desk::limits;
-    let _ = tell;
 };
 const _: fn(&Desk) = |d| {
-    let _ = (&d.outside, &d.receiver, &d.demo, &d.ears); // weakened: only names them
+    let _ = (&d.outside, &d.receiver); // weakened: only names them
 };
 
 #[cfg(test)]

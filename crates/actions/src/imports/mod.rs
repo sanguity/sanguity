@@ -17,6 +17,6 @@ pub use changed::rename;
 pub use undo::{Undone, undo};
 
 /// The stored key of the notice that tells `user` of an import's new records
-pub fn news_key(_import: i64, _user: UserId) -> String {
-    String::new()
+pub fn news_key(import: i64, user: UserId) -> String {
+    format!("results:{import}:{}", user.0)
 }

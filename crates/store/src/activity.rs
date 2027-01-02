@@ -299,6 +299,10 @@ pub enum Actor<'a> {
     Removed,
 }
 
+/// The name a removed account's line keeps. It is none of [`System`]'s, so the line reads as an account's that was
+/// removed
+const REMOVED: &str = "removed account";
+
 /// A line to be written
 #[derive(Clone, Copy)]
 pub struct Entry<'a> {
@@ -443,7 +447,7 @@ pub fn log(into: &Write<'_>, entry: &Entry<'_>) -> Result<Option<Pruned>, StoreE
     let (actor_id, actor) = match entry.actor {
         Actor::Account { user, name } => (Some(user.0), name),
         Actor::System(system) => (None, system.as_str()),
-        Actor::Removed => (None, ""),
+        Actor::Removed => (None, REMOVED),
     };
     let line = table::New {
         id: None,

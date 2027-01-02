@@ -309,8 +309,12 @@ pub fn role_of(
 }
 
 /// Whether the account is an admin's and not disabled. No other column is read
-pub fn is_admin(_of: &Read<'_>, _user: UserId) -> Result<bool, StoreError> {
-    Ok(false)
+pub fn is_admin(of: &Read<'_>, user: UserId) -> Result<bool, StoreError> {
+    Ok(of.db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM users NOT INDEXED WHERE id = ?1 AND is_admin = 1 AND disabled = 0)",
+        [user.0],
+        |row| row.get(0),
+    )?)
 }
 
 /// Whether signing in to the account takes a second step: a secret for codes, or a passkey. Neither is read, so one
@@ -498,6 +502,9 @@ pub mod users {
 pub mod profiles {
     pub use crate::rows::held::profiles::{Change, New, Row, all};
 
+    use rusqlite::OptionalExtension;
+    use rusqlite::types::Value;
+
     use crate::error::StoreError;
     use crate::rows::ProfileId;
     use crate::rows::held::profiles as table;
@@ -510,13 +517,32 @@ pub mod profiles {
     }
 
     /// Whether there is such a profile, read from its number alone
-    pub fn is_there(_of: &Read<'_>, _profile: ProfileId) -> Result<bool, StoreError> {
-        Ok(false)
+    pub fn is_there(of: &Read<'_>, profile: ProfileId) -> Result<bool, StoreError> {
+        Ok(of.db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM profiles NOT INDEXED WHERE id = ?1)",
+            [profile.0],
+            |row| row.get(0),
+        )?)
     }
 
     /// The profile's `records_rev`, and no other column of it; None where there is no such profile
-    pub fn records_rev(_of: &Read<'_>, _profile: ProfileId) -> Result<Option<i64>, StoreError> {
-        Ok(None)
+    pub fn records_rev(of: &Read<'_>, profile: ProfileId) -> Result<Option<i64>, StoreError> {
+        let found = of
+            .db
+            .query_row(
+                "SELECT records_rev FROM profiles NOT INDEXED WHERE id = ?1",
+                [profile.0],
+                |row| row.get::<_, Value>(0),
+            )
+            .optional()?;
+        match found {
+            Some(Value::Integer(rev)) => Ok(Some(rev)),
+            Some(_) => Err(StoreError::Body {
+                table: "profiles",
+                column: "records_rev",
+            }),
+            None => Ok(None),
+        }
     }
 
     /// Makes a profile and returns its number
