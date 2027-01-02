@@ -101,8 +101,14 @@ impl Found {
 /// `Ok` means that the photo's blocks were walked and that what names a place, a person or a time in them is gone, not
 /// that it can be drawn
 pub fn taken(data: &[u8]) -> Result<Taken, PhotoError> {
+    taken_again(data, data.len())
+}
+
+/// [`taken`] of a picture that is [`taken`]'s own, to hold it to that: it may have the blocks that one of `sent` bytes
+/// may, its size before its metadata was out
+pub fn taken_again(data: &[u8], sent: usize) -> Result<Taken, PhotoError> {
     let mut found = Found::default();
-    let (kind, left) = (kind_of(data), blocks_of(data.len()));
+    let (kind, left) = (kind_of(data), blocks_of(sent));
     let clean = match kind {
         Some(Kind::Jpeg) => jpeg(data, left, &mut found),
         Some(Kind::Png) => png(data, left, &mut found),
@@ -119,13 +125,6 @@ pub fn taken(data: &[u8]) -> Result<Taken, PhotoError> {
         }),
         _ => Err(PhotoError::NotAPhoto),
     }
-}
-
-/// [`taken`] of a picture that is [`taken`]'s own, to hold it to that: it may have the blocks that one of `sent` bytes
-/// may, its size before its metadata was out
-pub fn taken_again(data: &[u8], sent: usize) -> Result<Taken, PhotoError> {
-    let _ = (data, sent); // weakened: only names them
-    Err(PhotoError::NotAPhoto)
 }
 
 /// The photo without its metadata

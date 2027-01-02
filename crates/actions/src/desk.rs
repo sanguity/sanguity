@@ -409,12 +409,11 @@ impl Desk {
     /// The most bytes of a photo from here on, in place of 20 MB (0.4.2's `JOURNAL_PHOTO_MAX_MB`): no more than
     /// [`MOST_PHOTO`], past which none is read back
     pub fn set_photo_limit(&self, bytes: u64) {
-        let _ = (self, bytes); // weakened: only names them
+        self.photo.store(bytes.min(MOST_PHOTO), Ordering::Relaxed);
     }
 
     pub(crate) fn photo_limit(&self) -> u64 {
-        let _ = self; // weakened: only names it
-        0
+        self.photo.load(Ordering::Relaxed)
     }
 
     /// What the environment says of settings, and after a change of it

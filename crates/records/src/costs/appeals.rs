@@ -100,8 +100,7 @@ fn level(bill: bool, rule: &str, level: &str) -> Option<Level> {
 
 /// Whether a rule has a level: of an appeal of a claim, or of a dispute of a `bill`
 pub fn has_level(bill: bool, rule: &str, at: &str) -> bool {
-    let _ = (bill, rule, at); // weakened: only names them
-    false
+    level(bill, rule, at).is_some()
 }
 
 fn rule_said(rule: &str) -> Option<&'static str> {

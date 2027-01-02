@@ -19,7 +19,7 @@ use store::tx::Write;
 use crate::call::{Call, who};
 use crate::desk::{Desk, Opened};
 use crate::docs::links::{link_rows_of, unlink};
-use crate::done::{ActionError, Kind, Said, later, refused, wrong};
+use crate::done::{ActionError, Kind, Said, refused, wrong};
 use crate::gate::{self, CHANGED};
 
 /// The most characters of a record's key that one of these may name
@@ -33,32 +33,40 @@ const YEARS: std::ops::RangeInclusive<u16> = 1900..=2200;
 const WITHIN: &str = "from 1900 to 2200";
 
 fn text(s: &str) -> Value {
-    let _ = s; // weakened: only names it
-    Value::Null
+    Value::Str(s.to_owned())
 }
 
 fn int(n: i64) -> Value {
-    let _ = n; // weakened: only names it
-    Value::Null
+    Value::Int(Int::Small(n))
 }
 
 /// A number with commas between its thousands
 fn thousands(n: usize) -> String {
-    let _ = n; // weakened: only names it
-    String::new()
+    let digits = n.to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
+    for (at, digit) in digits.chars().enumerate() {
+        if at > 0 && (digits.len() - at).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(digit);
+    }
+    out
 }
 
 /// Whether a text is written as a day is, `YYYY-MM-DD`, as a pattern of Python's takes it: a digit of any script, and a
 /// line feed at the end
 fn dashed(given: &str) -> bool {
-    let _ = given; // weakened: only names it
-    false
+    let shape = given.strip_suffix('\n').unwrap_or(given);
+    shape.chars().count() == 10
+        && shape.chars().enumerate().all(|(at, c)| match at {
+            4 | 7 => c == '-',
+            _ => decimal(c).is_some(),
+        })
 }
 
 /// Whether a day typed may be it. `any`: it is an export's, typed before days were held to these years
 fn in_time(day: Date, any: bool) -> bool {
-    let _ = (day, any); // weakened: only names them
-    false
+    any || YEARS.contains(&day.year)
 }
 
 // ------------------------------------------------------------ the records beside them
@@ -72,8 +80,11 @@ fn as_seen(
     p: ProfileId,
     seen: Option<Opened>,
 ) -> Result<Option<Opened>, ActionError> {
-    let _ = (d, w, c, p, seen); // weakened: only names them
-    later()
+    let now = profiles::records_rev(w, p)?;
+    match seen {
+        Some(seen) if now == Some(seen.rev.0) => Ok(Some(seen)),
+        _ => d.within(w, c, p, Mode::Shown),
+    }
 }
 
 /// Whether a record or its amounts couldn't be read as these records were put together, or a correction of one: that one
@@ -81,19 +92,26 @@ fn as_seen(
 /// its record and its amounts, a payment by its import's list and a file by its record's kind, and the corrections that
 /// go by details are of lab results alone
 fn left_out(now: Option<&Opened>) -> bool {
-    let _ = now; // weakened: only names it
-    false
+    now.is_some_and(|now| {
+        let columns = [("events", "body"), ("events", "cost"), ("imports", "meta")];
+        let edits = now.rows.edits.iter().any(|row| {
+            let value = row.value.as_ref();
+            value.is_some_and(|value| !matches!(value, Value::Object(_)))
+        });
+        edits || columns.iter().any(|&(t, c)| now.rows.unread.of(t, c) > 0)
+    })
 }
 
 fn is_event(records: &Records, id: i64) -> bool {
-    let _ = (records, id); // weakened: only names them
-    false
+    records.events.iter().any(|event| event.id == id)
 }
 
 /// The rows of Costs that are of event `id`
 fn cost_rows(records: &Records, id: i64) -> impl Iterator<Item = &Object> {
-    let _ = (records, id); // weakened: only names them
-    std::iter::empty()
+    records.costs.iter().filter_map(move |row| match row {
+        Value::Object(row) if row.get("id") == Some(&int(id)) => Some(row),
+        _ => None,
+    })
 }
 
 // ------------------------------------------------------------ rows
@@ -110,11 +128,11 @@ struct Made<'a> {
 impl<'a> Made<'a> {
     /// By who asks, now
     fn now(c: &Call<'a>) -> Made<'a> {
-        let _ = c; // weakened: only names it
+        let (user, name) = who(c);
         Made {
-            user: None,
-            name: "",
-            at: 0,
+            user,
+            name,
+            at: c.seconds(),
             changed_name: None,
             changed: None,
         }
@@ -134,20 +152,24 @@ macro_rules! kept_in {
 
             use super::Made;
             use crate::call::{Call, who};
-            use crate::done::{later, ActionError, readable};
+            use crate::done::{ActionError, readable};
             use crate::gate::object;
 
 
             /// Every row, with what it holds. One that can't be read may be the one that matters
             pub(super) fn all(w: &Write<'_>, p: ProfileId) -> Result<Vec<(i64, Object)>, ActionError> {
-                let _ = (w, p); // weakened: only names them
-                later()
+                let rows = table::of_profile(w, p)?;
+                rows.map(|row| {
+                    let row = readable(row)?;
+                    Ok((row.id, object(w, &row.body)?))
+                })
+                .collect()
             }
 
             /// What row `id` holds
             pub(super) fn get(w: &Write<'_>, p: ProfileId, id: i64) -> Result<Option<Object>, ActionError> {
-                let _ = (w, p, id); // weakened: only names them
-                later()
+                let row = readable(table::get(w, p, id))?;
+                row.map(|row| object(w, &row.body)).transpose()
             }
 
             pub(super) fn add(
@@ -156,8 +178,17 @@ macro_rules! kept_in {
                 body: Object,
                 made: &Made<'_>,
             ) -> Result<i64, ActionError> {
-                let _ = (w, p, body, made); // weakened: only names them
-                later()
+                let new = table::New {
+                    id: None,
+                    body: &Kept(Value::Object(body)),
+                    created_by: made.user,
+                    created_name: made.name,
+                    created: made.at,
+                    changed_by: None,
+                    changed_name: made.changed_name,
+                    changed: made.changed,
+                };
+                Ok(table::insert(w, p, &new)?)
             }
 
             /// Puts `body` in the place of what row `id` holds, changed by who asks
@@ -168,13 +199,18 @@ macro_rules! kept_in {
                 id: i64,
                 body: Object,
             ) -> Result<bool, ActionError> {
-                let _ = (w, c, p, id, body); // weakened: only names them
-                later()
+                let (user, name) = who(c);
+                let changes = [
+                    table::Change::Body(&Kept(Value::Object(body))),
+                    table::Change::ChangedBy(user),
+                    table::Change::ChangedName(Some(name)),
+                    table::Change::Changed(Some(c.seconds())),
+                ];
+                Ok(table::update(w, p, id, &changes)?)
             }
 
             pub(super) fn remove(w: &Write<'_>, p: ProfileId, id: i64) -> Result<bool, ActionError> {
-                let _ = (w, p, id); // weakened: only names them
-                later()
+                Ok(table::delete(w, p, id)?)
             }
         }
     )+};
@@ -190,8 +226,10 @@ fn same(
     id: i64,
     was: Option<&str>,
 ) -> Result<(), ActionError> {
-    let _ = (w, p, table, id, was); // weakened: only names them
-    later()
+    if versions::of_row(w, p, table, id)?.same(table, id, was) {
+        return Ok(());
+    }
+    Err(refused(Kind::Stale, CHANGED))
 }
 
 /// Removes the links of documents to a record of the person's own that goes
@@ -202,8 +240,8 @@ fn drop_links(
     p: ProfileId,
     (kind, id): (&str, i64),
 ) -> Result<(), ActionError> {
-    let _ = (d, w, c, p, kind, id); // weakened: only names them
-    later()
+    let rows = link_rows_of(d, w, c, p, &own_reference(kind, &int(id)))?;
+    unlink(w, p, &rows)
 }
 
 /// What was done on Costs to what, never what it says
@@ -215,8 +253,9 @@ fn log(
     of: &str,
     more: impl IntoIterator<Item = (&'static str, Value)>,
 ) -> Result<(), ActionError> {
-    let _ = (d, w, c, p, of, more); // weakened: only names them
-    later()
+    let mut detail = Object::from([("action", text("cost")), ("of", text(of))]);
+    detail.extend(more);
+    gate::log(d, w, c, Some(p), Action::Edit, &Value::Object(detail))
 }
 
 // ------------------------------------------------------------ an export's
@@ -234,27 +273,62 @@ fn checked<'a, T>(
     (what, unlike): (&str, &'static str),
     check: impl Fn(&Object) -> Result<T, ActionError>,
 ) -> Result<Checked<'a, T>, ActionError> {
-    let _ = (entries, what, unlike, check); // weakened: only names them
-    later()
+    let one = |(n, entry): (usize, &'a Value)| {
+        let kept = match entry {
+            Value::Object(entry) => check(entry),
+            _ => Err(wrong(unlike)),
+        };
+        match kept {
+            Ok(kept) => Ok((entry, kept)),
+            Err(ActionError::Said(Said { words, .. })) => {
+                let why = words.trim_end_matches('.');
+                Err(wrong(format!(
+                    "The export's {what} {} can't be loaded: {why}.",
+                    n.saturating_add(1)
+                )))
+            }
+            Err(other) => Err(other),
+        }
+    };
+    entries.iter().enumerate().map(one).collect()
 }
 
 /// An export that lists more plan years, bills or appeals than a profile keeps is refused whole. Asked once all an
 /// export brings is checked
 pub(crate) fn few_enough(plans: usize, bills: usize, appeals: usize) -> Result<(), ActionError> {
-    let _ = (plans, bills, appeals); // weakened: only names them
-    later()
+    let all = [
+        (plans, plans::PLANS_MOST, "plan years"),
+        (bills, plans::BILLS_MOST, "bills"),
+        (appeals, appeals::MOST, "appeals"),
+    ];
+    for (n, most, what) in all {
+        if n > most {
+            return Err(wrong(format!(
+                "The export has {} {what}, and a profile keeps at most {} {what}. Remove some {what} in the profile it \
+                 came from, then export it again.",
+                thousands(n),
+                thousands(most)
+            )));
+        }
+    }
+    Ok(())
 }
 
 /// What a load that would take a profile past the most of a kind is refused in
 fn past(most: usize, what: &str) -> ActionError {
-    let _ = (most, what); // weakened: only names them
-    crate::done::Said::later().into()
+    wrong(format!(
+        "A profile keeps at most {} {what}, and this export would bring it past that. Remove some {what} here or in the \
+         profile it came from, then load it again.",
+        thousands(most)
+    ))
 }
 
 /// A moment an export gives; None for what isn't one
 fn moment(value: Option<&Value>) -> Option<i64> {
-    let _ = value; // weakened: only names it
-    None
+    match value {
+        Some(Value::Int(Int::Small(at))) => Some(*at).filter(|at| (0..LAST_MOMENT).contains(at)),
+        _ => None,
+    }
 }
 
 /// Who an export says made an entry and changed it, by name, and when: their accounts are another install's
@@ -267,36 +341,40 @@ struct Stamps {
 
 impl Stamps {
     fn of(entry: &Value) -> Stamps {
-        let _ = entry; // weakened: only names it
+        let get = |key| match entry {
+            Value::Object(entry) => entry.get(key),
+            _ => None,
+        };
+        let name = |key| match get(key) {
+            Some(Value::Str(name)) => first(name, NAME_MOST).to_owned(),
+            _ => String::new(),
+        };
         Stamps {
-            by: String::new(),
-            at: None,
-            changed: None,
-            changed_by: None,
+            by: name("by"),
+            at: moment(get("at")),
+            changed: moment(get("changed")),
+            changed_by: Some(name("changed_by")).filter(|name| !name.is_empty()),
         }
     }
 
     fn made(&self, c: &Call<'_>) -> Made<'_> {
-        let _ = (self, c); // weakened: only names them
         Made {
             user: None,
-            name: "",
-            at: 0,
-            changed_name: None,
-            changed: None,
+            name: &self.by,
+            at: made_at(self.at, c),
+            changed_name: self.changed_by.as_deref(),
+            changed: self.changed,
         }
     }
 }
 
 /// When an export's entry was made; now where it doesn't say
 fn made_at(at: Option<i64>, c: &Call<'_>) -> i64 {
-    let _ = (at, c); // weakened: only names them
-    0
+    at.filter(|at| *at != 0).unwrap_or_else(|| c.seconds())
 }
 
 fn gone(words: impl Into<std::borrow::Cow<'static, str>>) -> ActionError {
-    let _ = words; // weakened: only names it
-    crate::done::Said::later().into()
+    refused(Kind::Gone, words)
 }
 
 // read here until the loading of an export that uses them is written
